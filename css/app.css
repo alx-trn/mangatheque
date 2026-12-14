@@ -597,7 +597,9 @@ body[data-route=profile] .kpi{padding:18px 18px 16px}
 .sgrid{display:grid;gap:16px}
 .sgrid>.panel{margin:0;display:flex;flex-direction:column}
 @media (min-width:960px){.sgrid{grid-template-columns:1fr 1fr;align-items:stretch}.heat-p{margin:16px 0}}
-.sgrid .panel>.row{flex:1}
+.sgrid .panel>.row:has(>.ring){flex:1}
+.sgrid>.panel>.btn{align-self:flex-start}
+.sgrid>.panel>.row{width:100%}
 .sgrid .panel h3{margin-bottom:12px}
 @media (min-width:960px){
   .heat{grid-template-rows:repeat(7,auto);grid-auto-columns:minmax(0,1fr);gap:4px;overflow:visible}

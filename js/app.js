@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '3.1.1';
+const VERSION = '3.1.2';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -1086,11 +1086,9 @@ async function pJournal(box) {
 
 async function pSettings(box) {
   const est = await navigator.storage?.estimate?.().catch(() => null);
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const cs = { MANGA: await S.catalogState('MANGA'), ANIME: await S.catalogState('ANIME') };
   const lastBackup = localStorage.getItem('lastBackup');
-  box.innerHTML = `<div class="grid2"><div>
+  box.innerHTML = `<div class="sgrid">
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.dl}</span>Importer ma liste</h3>
       <p class="small muted">Récupère d'un coup ce que tu as déjà noté ailleurs. Seules les œuvres japonaises sont importées.</p>
       <div class="lbl">Depuis AniList (profil public)</div>
@@ -1108,8 +1106,6 @@ async function pSettings(box) {
       ${catBlock('MANGA', cs.MANGA, 'Mangas, light novels et one-shots', '≈ 60 000 titres · 45 min environ')}
       ${catBlock('ANIME', cs.ANIME, 'Animes et films (fiches AniList)', '≈ 20 000 titres · 15 min environ · complète le catalogue intégré')}
     </div>
-  </div><div>
-    ${!standalone ? `<div class="panel"><h3 class="ph3"><span class="pi">${ICON.phone}</span>Installer l'app</h3>${isIOS ? `<p class="small">Dans <b>Safari</b> : bouton <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>. Elle s'ouvrira en plein écran et marchera sans réseau.</p>` : `<p class="small">Dans Chrome ou Edge : icône d'installation dans la barre d'adresse, ou menu ⋮ → <b>Installer Mangathèque</b>.</p>`}${deferredInstall ? '<button class="btn shu" id="inst">Installer maintenant</button>' : ''}</div>` : ''}
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.palette}</span>Affichage</h3>
       <div class="lbl">Thème</div><div class="tabs" id="s-theme">${[['auto', 'Auto'], ['dark', 'Encre'], ['light', 'Papier']].map(([k, v]) => `<button data-v="${k}" class="${P.theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
       <div class="lbl">Couleur d'accent</div><div class="swatches" id="s-acc">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button data-v="${k}" class="${(P.accent || 'shu') === k ? 'on' : ''}" style="--sw:${c}" aria-label="${n}"><i></i><span>${n}</span></button>`).join('')}</div>
@@ -1120,7 +1116,7 @@ async function pSettings(box) {
     <div class="panel small muted"><h3 class="ph3"><span class="pi">${ICON.info}</span><span style="color:var(--text)">Sources et licences</span></h3>
       <p>Données : <a href="https://anilist.co" target="_blank" rel="noopener" style="color:var(--shu)">AniList</a> (œuvres d'origine japonaise uniquement). Catalogue hors ligne : <a href="https://github.com/manami-project/anime-offline-database" target="_blank" rel="noopener" style="color:var(--shu)">anime-offline-database</a> (manami-project), licence ODbL 1.0. Police Dela Gothic One, licence SIL OFL. Couvertures © leurs ayants droit.</p></div>
     <div class="panel danger-p"><h3 class="ph3"><span class="pi">${ICON.warn}</span>Zone sensible</h3><p class="small muted">Efface toute la bibliothèque et le journal de cet appareil.</p><button class="btn danger sm" id="wipe">Tout effacer</button></div>
-  </div></div>`;
+  </div>`;
   const $ = s => box.querySelector(s);
   $('#exp').onclick = exportJSON; $('#csv').onclick = exportCSV;
   $('#imp').onclick = () => $('#imp-f').click(); $('#imp-f').onchange = ev => ev.target.files[0] && importJSON(ev.target.files[0]);
@@ -1129,7 +1125,6 @@ async function pSettings(box) {
   $('#s-theme').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.theme = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
   $('#s-acc').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.accent = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
   $('#s-lang').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.titleLang = b.dataset.v; savePrefs(); pSettings(box); };
-  $('#inst')?.addEventListener('click', () => { deferredInstall?.prompt(); deferredInstall = null; });
   $('#upd').onclick = async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('Indisponible'); await r.update().catch(() => {}); toast(r.installing || r.waiting ? 'Mise à jour en cours…' : 'Tu as la dernière version'); };
   $('#air').onclick = async () => { await refreshAiring(true); toast('Diffusions à jour'); };
   $('#wipe').onclick = async () => {
