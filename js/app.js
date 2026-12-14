@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '2.2.0';
+const VERSION = '3.0.0';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -35,12 +35,22 @@ let toastT;
 function toast(msg, action) {
   const t = document.getElementById('toast');
   t.textContent = msg;
+  t.classList.remove('show'); void t.offsetWidth;
   t.classList.toggle('act', !!action);
   if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { t.classList.remove('show'); action.fn(); }; t.append(b); }
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), action ? 4500 : 2600);
 }
 const I = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${d}</svg>`;
 const ICON = {
+  dl: I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), save: I('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
+  book: I('<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 20.5A2.5 2.5 0 016.5 18H20v3H6.5"/>'),
+  phone: I('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'), palette: I('<path d="M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.6-1.6 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.6-1.6H17a4 4 0 004-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
+  gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'),
+  info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), warn: I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>'),
+  share: I('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/>'), flame: I('<path d="M12 21c-4 0-7-2.7-7-6.5 0-3.5 2.6-5.4 3.6-8.5 2.2 1.4 3 3.3 3 5 .9-.6 1.6-1.8 1.7-3.3 2.6 1.8 4.7 4.6 4.7 7.2 0 3.6-2.8 6.1-6 6.1z"/>'),
+  play: I('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'), check: I('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), star: I('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/>'),
+  heart: I('<path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0112 7a4.5 4.5 0 017.5 3c0 5.6-7.5 10-7.5 10z"/>'), trash: I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'), tag: I('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3" fill="currentColor"/>'),
+  clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   check2: I('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'), x2: I('<path d="M6 6l12 12M18 6L6 18"/>'),
   plus: I('<path d="M12 5v14M5 12h14"/>'), minus: I('<path d="M5 12h14"/>'), back: I('<path d="M15 18l-6-6 6-6"/>'),
   search: I('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'), filter: I('<path d="M4 6h16M7 12h10M10 18h4"/>'),
@@ -159,7 +169,22 @@ function render() {
   document.body.dataset.route = r;
   const view = { home: vHome, library: vLibrary, explore: vExplore, calendar: vCalendar, profile: vProfile, m: () => vDetail(decodeURIComponent(arg || '')) }[r] || vHome;
   view();
+  $main.classList.remove('enter'); void $main.offsetWidth; $main.classList.add('enter');
+  syncAppbar();
 }
+// Barre de titre compacte qui apparaît au défilement
+const $ab = document.getElementById('appbar');
+function syncAppbar() {
+  if (!$ab) return;
+  const r = routeParts()[0];
+  const t = r === 'm' ? $main.querySelector('.d-head h1')?.textContent : $main.querySelector('.top h1')?.textContent;
+  $ab.querySelector('.ab-t').textContent = t || 'Mangathèque';
+  $ab.classList.toggle('has-back', r === 'm');
+  document.body.classList.toggle('scrolled', scrollY > (r === 'm' ? 220 : 56));
+}
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > (routeParts()[0] === 'm' ? 220 : 56)), { passive: true });
+$ab?.querySelector('.ab-back')?.addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = '#/' + prevTab; });
+$ab?.querySelector('.ab-t')?.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
 let prevTab = 'home';
 function refresh() { const y = scrollY; render(); requestAnimationFrame(() => scrollTo(0, y)); }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
@@ -265,7 +290,7 @@ async function vHome() {
   const needBackup = lib.size >= 10 && Date.now() - lastB > 30 * 864e5 && Date.now() - Number(localStorage.getItem('backupSnooze') || 0) > 7 * 864e5;
   const upcoming = all.filter(e => e.nextEp && e.nextEp.at * 1000 > Date.now() && ['current', 'planning', 'paused'].includes(e.status)).sort((a, b) => a.nextEp.at - b.nextEp.at);
   $main.innerHTML = `
-    <div class="top"><span class="hanko" aria-hidden="true">漫</span><div class="grow"><div class="sub">${hello} · ${new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Mangathèque</h1></div>
+    <div class="top"><span class="hanko" aria-hidden="true">漫</span><div class="grow"><div class="sub">${hello} · ${new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Mangathèque</h1><div id="h-streak"></div></div>
       <a class="iconbtn" href="#/explore" aria-label="Rechercher">${ICON.search}</a></div>
     ${heroes.length ? heroCarousel(heroes)
       : `<div class="empty-hero"><span class="hanko" style="margin:0 auto">始</span><h3>${lib.size ? 'Rien en cours' : 'Commence ta collection'}</h3>
@@ -290,6 +315,7 @@ async function vHome() {
   $main.querySelector('#h-bk')?.addEventListener('click', () => { exportJSON(); setTimeout(vHome, 300); });
   $main.querySelector('#h-bk-x')?.addEventListener('click', () => { localStorage.setItem('backupSnooze', Date.now()); vHome(); });
   $main.querySelector('[data-st]')?.addEventListener('click', () => { P.libStatus = 'current'; savePrefs(); });
+  activity().then(a => { const el = document.getElementById('h-streak'); if (el && a.streak >= 2) el.innerHTML = `<a class="streak" href="#/profile">${ICON.flame}${a.streak} jours d'affilée</a>`; });
   homeOnline();
   refreshAiring();
 }
@@ -438,7 +464,7 @@ function drawSelBar(list) {
   bar.innerHTML = `<div class="row" style="flex-wrap:nowrap"><b>${n} sélectionnée${n > 1 ? 's' : ''}</b><span class="grow"></span>
       <button class="btn sm ghost" data-b="all">${n && n === selVisible.length ? 'Aucune' : 'Tout'}</button></div>
     <div class="row selacts">
-      <select class="input" data-b="status" ${n ? '' : 'disabled'} aria-label="Changer le statut"><option value="">Changer le statut…</option>${STATUSES.map(s => `<option value="${s}">${stLabel(s, 'anime')}</option>`).join('')}</select>
+      <select class="input" data-b="status" ${n ? '' : 'disabled'} aria-label="Changer le statut"><option value="">Statut…</option>${STATUSES.map(s => `<option value="${s}">${stLabel(s, 'anime')}</option>`).join('')}</select>
       <button class="btn sm" data-b="fav" ${n ? '' : 'disabled'}>❤️ Favori</button>
       <button class="btn sm danger" data-b="del" ${n ? '' : 'disabled'}>Retirer</button></div>`;
   bar.onclick = async ev => {
@@ -478,6 +504,7 @@ function vExplore() {
       <div class="search">${ICON.search}<input class="input" id="x-q" type="search" enterkeyhint="search" placeholder="Rechercher un titre…" value="${h(ex.term)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <button class="btn ${nf ? 'shu' : ''}" id="x-filt">${ICON.filter}<span>Filtres${nf ? ' · ' + nf : ''}</span></button>
     </div>
+ <div class="chips gchips" id="x-genres">${Object.entries(GENRES).filter(([g]) => g !== 'Ecchi').map(([g, l]) => `<button class="chip ${ex.genre === g ? 'on' : ''}" data-g="${g}">${l}</button>`).join('')}</div>
     <div id="x-filters" class="panel fade-in" style="margin-top:10px;${ex.showFilters ? '' : 'display:none'}">
       <div class="two" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
         <label><div class="lbl">Genre</div><select class="input" data-f="genre"><option value="">Tous</option>${Object.entries(GENRES).map(([g, l]) => `<option value="${g}" ${ex.genre === g ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -498,6 +525,7 @@ function vExplore() {
   qEl.onkeydown = ev => { if (ev.key === 'Enter') { qEl.blur(); ex.term = qEl.value.trim(); runExplore(true); } };
   $main.querySelector('#x-filt').onclick = () => { ex.showFilters = !ex.showFilters; document.getElementById('x-filters').style.display = ex.showFilters ? '' : 'none'; };
   $main.querySelector('#x-filters').onchange = ev => { const f = ev.target.dataset.f; if (!f) return; ex[f] = ev.target.value; vExplore(); runExplore(true); };
+  $main.querySelector('#x-genres').onclick = ev => { const b = ev.target.closest('[data-g]'); if (!b) return; ex.genre = ex.genre === b.dataset.g ? '' : b.dataset.g; const y = $main.querySelector('#x-genres').scrollLeft; vExplore(); $main.querySelector('#x-genres').scrollLeft = y; runExplore(true); };
   $main.querySelector('#x-reset').onclick = () => { Object.assign(ex, { genre: '', format: '', year: '', season: '', airing: '', sort: '' }); vExplore(); runExplore(true); };
   $main.querySelector('#x-manual').onclick = openManual;
   $main.querySelector('#x-res').addEventListener('click', ev => {
@@ -551,7 +579,7 @@ async function drawExplore() {
     } else what = 'dans le catalogue embarqué de 30 000+ animes et films japonais';
     head = `<div class="notice">${ICON.wifi}<div>Mode hors ligne : recherche ${what}.</div></div>`;
   } else if (!ex.term && ex.items.length) {
-    head = `<p class="muted small" style="margin:16px 2px 0">${[ex.sort ? '' : 'Les plus populaires', ex.genre && (GENRES[ex.genre] || ex.genre), ex.year, ex.season && SEASONS[ex.season]].filter(Boolean).join(' · ')}</p>`;
+    head = `<p class="res-h">${[ex.sort ? '' : 'Les plus populaires', ex.genre && (GENRES[ex.genre] || ex.genre), ex.year, ex.season && SEASONS[ex.season]].filter(Boolean).join(' · ')}</p>`;
   }
   const err = ex.err ? `<div class="notice">${h(ex.err)}</div>` : '';
   let tail = '';
@@ -640,7 +668,7 @@ function drawDetail(key, m) {
   const pct = L && L.total ? Math.min(100, 100 * L.progress / L.total) : (L?.status === 'completed' ? 100 : 0);
   const bannerSrc = e.banner || coverUrls.get(key) || e.cover || '';
   $main.innerHTML = `
-    <div class="d-banner" style="${bannerSrc ? `background-image:url('${h(bannerSrc)}');${e.banner ? '' : 'filter:blur(0)'}` : ''}"><button class="iconbtn d-back" id="d-back" aria-label="Retour">${ICON.back}</button></div>
+    <div class="d-banner" style="${bannerSrc ? `background-image:url('${h(bannerSrc)}');${e.banner ? '' : 'filter:blur(0)'}` : ''}"><button class="iconbtn d-back" id="d-back" aria-label="Retour">${ICON.back}</button>${e.anilistId ? `<button class="iconbtn d-share" id="d-share" aria-label="Partager">${ICON.share}</button>` : ''}</div>
     <div class="d-head fade-in"><div class="cv">${art(e, true)}</div>
       <div style="min-width:0;padding-bottom:4px"><h1>${h(titleOf(e))}</h1>
         ${alts.length ? `<div class="alt jp">${h(alts.join(' · '))}</div>` : ''}
@@ -664,6 +692,12 @@ function drawDetail(key, m) {
     ${e.chars?.length ? `<h2 class="sec">Personnages <small>voix japonaises</small></h2>${shelf(e.chars.map(c => `<div class="char"><div class="ci">${c.img ? `<img src="${h(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div><div class="t">${h(c.name)}</div><div class="m">${c.role === 'MAIN' ? 'Principal' : 'Secondaire'}${c.va ? ' · ' + h(c.va) : ''}</div></div>`), 'chars')}` : ''}
     ${e.relations?.length ? `<h2 class="sec">Suites et liens <small>${e.relations.length}</small></h2>${shelf(e.relations.map(r => poster(r, { browse: true }).replace('<div class="t">', `<div class="rel-kind">${h(S.REL[r.rel] || r.rel)}</div><div class="t">`)))}` : ''}
     ${e.recos?.length ? `<h2 class="sec">Si tu as aimé <small>recommandations</small></h2>${shelf(e.recos.map(r => poster(r, { browse: true })))}` : ''}`;
+  $main.querySelector('#d-share')?.addEventListener('click', async () => {
+    const url = `https://anilist.co/${e.kind === 'manga' ? 'manga' : 'anime'}/${e.anilistId}`;
+    const text = `${titleOf(e)}${L?.rating ? ` · ma note ${L.rating}/10` : ''}`;
+    if (navigator.share) return navigator.share({ title: titleOf(e), text, url }).catch(() => {});
+    try { await navigator.clipboard.writeText(`${text} — ${url}`); toast('Lien copié'); } catch { toast(url); }
+  });
   $main.querySelector('#d-back').onclick = () => { if (history.length > 1) history.back(); else location.hash = '#/' + prevTab; };
   $main.querySelector('#d-more')?.addEventListener('click', ev => { document.getElementById('d-syn').classList.remove('clamp'); ev.target.remove(); });
   $main.querySelector('#d-add')?.addEventListener('click', async ev => {
@@ -711,18 +745,19 @@ function trackCard(L, pct) {
         <span class="of">/ ${L.total || '?'}</span><span class="grow"></span>
         <button class="iconbtn shu" data-step="1" aria-label="plus">${ICON.plus}</button></div>
       <div class="pbar-lg"><i style="width:${pct}%"></i></div>
+      ${L.total && L.total <= 220 ? `<details class="epg" ${P.epOpen ? 'open' : ''}><summary>${k === 'manga' ? 'Grille des chapitres' : 'Grille des épisodes'}<span class="muted">touche un numéro</span></summary><div class="epgrid" id="t-eps">${Array.from({ length: L.total }, (_, i) => `<button data-ep="${i + 1}" class="${i < (L.progress || 0) ? 'on' : ''} ${i === (L.progress || 0) ? 'nx' : ''}">${i + 1}</button>`).join('')}</div></details>` : ''}
       ${L.status !== 'completed' && timeLeft(L) ? `<div class="tiny muted" style="margin-top:6px">Encore ${timeLeft(L)} de visionnage pour finir</div>` : ''}
       ${L.status !== 'completed' && L.total ? `<button class="btn sm ghost" id="t-done" style="margin-top:10px">✓ Tout marquer comme ${k === 'manga' ? 'lu' : 'vu'}</button>` : ''}
       ${!L.total || L.key.startsWith('C-') ? `<div class="row" style="margin-top:10px"><span class="small muted">Total :</span><input class="input" id="t-total" type="number" inputmode="numeric" min="0" style="width:110px;padding:8px 12px" value="${L.total || ''}" placeholder="?"></div>` : ''}
       ${k === 'manga' ? `<div class="two" style="margin-top:4px"><div><div class="lbl">Tomes lus</div><input class="input" id="t-vol" type="number" inputmode="numeric" min="0" value="${L.volProgress || 0}"></div>
-        <div><div class="lbl">Tomes possédés 📚</div><input class="input" id="t-owned" type="number" inputmode="numeric" min="0" value="${L.owned || 0}"></div></div>
+        <div><div class="lbl">Tomes possédés</div><input class="input" id="t-owned" type="number" inputmode="numeric" min="0" value="${L.owned || 0}"></div></div>
         ${L.volumes && L.owned && L.owned < L.volumes ? `<p class="tiny muted" style="margin:6px 0 0">Il te manque ${L.volumes - L.owned} tome${L.volumes - L.owned > 1 ? 's' : ''} sur ${L.volumes} (tomes ${L.owned + 1} à ${L.volumes}).</p>` : L.volumes && L.owned >= L.volumes ? '<p class="tiny" style="margin:6px 0 0;color:var(--matcha)">Collection complète ✓</p>' : ''}` : ''}` : ''}
     <div class="lbl">Ma note ${L.rating ? `<b style="color:var(--gold)">${L.rating}/10</b>` : ''}</div>
     <div class="pips" id="t-rate">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}" class="${L.rating >= i + 1 ? 'on' : ''}" aria-label="${i + 1} sur 10">${i + 1}</button>`).join('')}</div>
     <div class="two"><div><div class="lbl">Commencé le</div><input class="input" id="t-start" type="date" value="${h(L.startDate || '')}"></div>
       <div><div class="lbl">Terminé le</div><input class="input" id="t-end" type="date" value="${h(L.endDate || '')}"></div></div>
     <div class="two"><div><div class="lbl">${k === 'manga' ? 'Relectures' : 'Revisionnages'}</div><input class="input" id="t-rw" type="number" inputmode="numeric" min="0" value="${L.rewatch || 0}"></div>
-      <div><div class="lbl">Coup de cœur</div><button class="btn" id="t-fav" style="width:100%;border-radius:14px;padding:12px">${L.favorite ? '❤️ Favori' : '🤍 Ajouter'}</button></div></div>
+      <div><div class="lbl">Coup de cœur</div><button class="btn fav ${L.favorite ? 'on' : ''}" id="t-fav">${ICON.heart}${L.favorite ? 'Favori' : 'Ajouter'}</button></div></div>
     <div class="lbl">Étiquettes</div>
     <div class="tags" id="t-tags">${(L.labels || []).map(t => `<button class="tagx on" data-tag="${h(t)}">${h(t)} ✕</button>`).join('')}
       ${TAG_SUGG.filter(t => !(L.labels || []).includes(t)).map(t => `<button class="tagx" data-tag="${h(t)}">+ ${h(t)}</button>`).join('')}
@@ -741,6 +776,13 @@ function bindTrack(L) {
   };
   $main.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => {
     const was = L.status; setProgress(L, (L.progress || 0) + Number(b.dataset.step)); await up();
+    if (was !== 'completed' && L.status === 'completed') toast(`« ${titleOf(L)} » terminé ! 🎉`);
+  });
+  $main.querySelector('.epg')?.addEventListener('toggle', ev => { P.epOpen = ev.target.open; savePrefs(); });
+  $main.querySelector('#t-eps')?.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-ep]'); if (!b) return;
+    const n = Number(b.dataset.ep), was = L.status;
+    setProgress(L, n === L.progress ? n - 1 : n); await up();
     if (was !== 'completed' && L.status === 'completed') toast(`« ${titleOf(L)} » terminé ! 🎉`);
   });
   $main.querySelector('#t-done')?.addEventListener('click', async () => { setProgress(L, L.total); if (L.kind === 'manga' && L.volumes) L.volProgress = L.volumes; await up(); toast(`« ${titleOf(L)} » terminé ! 🎉`); });
@@ -774,7 +816,7 @@ async function vCalendar() {
     <div class="tabs" id="c-mode" style="max-width:420px">${[['mine', 'Mes animes'], ['all', 'Toute la saison']].map(([k, v]) => `<button data-k="${k}" class="${P.calMode === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <p class="muted small" style="margin:10px 2px 16px">Heure de diffusion au Japon, affichée dans ton fuseau horaire.</p>
     <div id="c-body"><div class="spin"></div></div>`;
-  $main.querySelector('#c-mode').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.calMode = b.dataset.k; savePrefs(); vCalendar(); };
+  $main.querySelector('#c-mode').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.calMode = b.dataset.k; calDay = null; savePrefs(); vCalendar(); };
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const a = Math.floor(start / 1000), b = a + 7 * 86400;
   const body = document.getElementById('c-body');
@@ -795,13 +837,43 @@ async function vCalendar() {
   }
   if (routeParts()[0] !== 'calendar') return;
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
-  body.innerHTML = `<div class="days ${P.calMode === 'mine' ? 'compact' : ''}">${days.map((d, i) => {
-    const list = slots.filter(s => { const t = new Date(s.airingAt * 1000); return t >= d && t < new Date(+d + 864e5); });
-    if (!list.length && i > 0 && P.calMode === 'mine') return '';
-    return `<div class="day ${i === 0 ? 'today' : ''}"><h3><span class="jp">${JDAYS[d.getDay()]}</span>${i === 0 ? "Aujourd'hui" : d.toLocaleDateString('fr', { weekday: 'long', day: 'numeric' })}</h3>
-      ${list.length ? list.map(s => `<div class="slot ${lib.has(s.media.key) ? 'mine' : ''}" data-open="${h(s.media.key)}"><div class="art">${art(s.media)}</div>
-        <div style="min-width:0"><div class="t">${h(titleOf(s.media))}</div><div class="m">${new Date(s.airingAt * 1000).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })} · Ép. ${s.episode}${s.media.total ? '/' + s.media.total : ''}</div></div></div>`).join('') : `<div class="none">${i === 0 ? 'Rien de prévu aujourd\'hui' : '—'}</div>`}</div>`;
+  const per = days.map(d => slots.filter(s => { const t = new Date(s.airingAt * 1000); return t >= d && t < new Date(+d + 864e5); }).sort((x, y) => x.airingAt - y.airingAt));
+  if (calDay == null || calDay > 6) { calDay = per[0].length ? 0 : Math.max(0, per.findIndex(x => x.length)); }
+  const now = Date.now() / 1000;
+  body.innerHTML = `<div class="wk" id="c-wk">${days.map((d, i) => `<button data-d="${i}" class="${i === calDay ? 'on' : ''} ${i === 0 ? 'today' : ''}"><span class="jp">${JDAYS[d.getDay()]}</span><b>${d.getDate()}</b><small>${d.toLocaleDateString('fr', { weekday: 'short' }).replace('.', '')}</small>${per[i].length ? `<i>${per[i].length}</i>` : ''}</button>`).join('')}</div>
+    <div class="days ${P.calMode === 'mine' ? 'compact' : ''}">${days.map((d, i) => {
+    const list = per[i];
+    return `<div class="day ${i === 0 ? 'today' : ''} ${i === calDay ? 'sel' : ''} ${list.length ? '' : 'noday'}"><h3><span class="jp">${JDAYS[d.getDay()]}</span>${i === 0 ? "Aujourd'hui" : d.toLocaleDateString('fr', { weekday: 'long', day: 'numeric' })}<small>${list.length ? list.length + ' sortie' + (list.length > 1 ? 's' : '') : ''}</small></h3>
+      ${list.length ? list.map(s => `<div class="slot ${lib.has(s.media.key) ? 'mine' : ''} ${s.airingAt < now ? 'past' : ''}" data-open="${h(s.media.key)}"><span class="hr">${new Date(s.airingAt * 1000).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span><div class="art">${art(s.media)}</div>
+        <div style="min-width:0"><div class="t">${h(titleOf(s.media))}</div><div class="m">Épisode ${s.episode}${s.media.total ? ' sur ' + s.media.total : ''}${s.airingAt < now ? ' · <span class="ok">sorti</span>' : ''}</div></div></div>`).join('') : `<div class="none">${i === 0 ? 'Rien de prévu aujourd\'hui' : 'Aucune sortie'}</div>`}</div>`;
   }).join('')}</div>`;
+  body.querySelector('#c-wk').onclick = ev => { const b = ev.target.closest('[data-d]'); if (!b) return; calDay = Number(b.dataset.d); body.querySelectorAll('#c-wk button').forEach((x, k) => x.classList.toggle('on', k === calDay)); body.querySelectorAll('.day').forEach((x, k) => x.classList.toggle('sel', k === calDay)); };
+}
+let calDay = null;
+
+// ================= Activité : jours actifs et série =================
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+async function activity() {
+  const ev = await db.all('history').catch(() => []);
+  const days = {};
+  ev.filter(e => e.type === 'progress' || e.type === 'status' || e.type === 'rating').forEach(e => { const k = dayKey(e.at); days[k] = (days[k] || 0) + 1; });
+  let streak = 0; const d = new Date();
+  if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while (days[dayKey(d)]) { streak++; d.setDate(d.getDate() - 1); }
+  return { days, streak };
+}
+function heatmap(days, weeks = 26) {
+  const end = new Date(); end.setHours(0, 0, 0, 0);
+  const start = new Date(end); start.setDate(start.getDate() - (weeks * 7 - 1) - ((end.getDay() + 6) % 7 === 6 ? 0 : 0));
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // lundi
+  const cells = []; const mx = Math.max(1, ...Object.values(days));
+  let active = 0, total = 0;
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const n = days[dayKey(d)] || 0; if (n) { active++; total += n; }
+    const lv = n ? Math.min(4, 1 + Math.floor(3 * n / mx)) : 0;
+    cells.push(`<i class="l${lv}" title="${d.toLocaleDateString('fr', { day: 'numeric', month: 'short' })} : ${n} action${n > 1 ? 's' : ''}"></i>`);
+  }
+  return { html: `<div class="heat">${cells.join('')}</div><div class="heat-leg"><span>${active} jour${active > 1 ? 's' : ''} actif${active > 1 ? 's' : ''} sur 6 mois</span><span class="grow"></span>Moins <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Plus</div>`, active };
 }
 
 // ================= Profil : stats, journal, réglages =================
@@ -836,6 +908,8 @@ async function pStats(box) {
   const dist = Array.from({ length: 10 }, (_, i) => rated.filter(e => e.rating === i + 1).length);
   const bars = (rows, cls = '') => { const mx = Math.max(1, ...rows.map(r => r[1])); return rows.map(([l, n, c]) => `<div class="hbar ${c || ''}"><span>${h(l)}</span><span class="b"><i style="width:${100 * n / mx}%"></i></span><b>${n}</b></div>`).join(''); };
   const hours = Math.round(min / 60);
+  const act = await activity();
+  const hm = heatmap(act.days);
   box.innerHTML = `
     <div class="kpis">
       <div class="kpi"><b>${by('anime').length}</b><span>animes</span></div><div class="kpi"><b>${by('manga').length}</b><span>mangas</span></div>
@@ -843,6 +917,7 @@ async function pStats(box) {
       <div class="kpi"><b>${eps.toLocaleString('fr')}</b><span>épisodes vus</span></div><div class="kpi"><b>${ch.toLocaleString('fr')}</b><span>chapitres lus</span></div>
       <div class="kpi"><b>${hours.toLocaleString('fr')} h</b><span>≈ ${(hours / 24).toFixed(1)} jours d'écran</span></div><div class="kpi"><b>${avg}</b><span>note moyenne</span></div>
     </div>
+    <div class="panel heat-p" style="margin-top:14px"><h3 class="ph3"><span class="pi">${ICON.flame}</span>Activité<span class="grow"></span>${act.streak ? `<span class="streak">${ICON.flame}${act.streak} jour${act.streak > 1 ? 's' : ''} d'affilée</span>` : ''}</h3>${hm.html}</div>
     <div class="cols2" style="margin-top:14px">
       <div class="panel"><h3>Objectif ${year}</h3>
         <div class="row" style="gap:18px;margin-top:10px"><div class="ring" style="--p:${goal ? Math.min(100, 100 * doneYear / goal) : 0}"><div><b>${doneYear}</b><span class="tiny muted">${goal ? 'sur ' + goal : 'terminés'}</span></div></div>
@@ -854,6 +929,7 @@ async function pStats(box) {
       ${years.length ? `<div class="panel"><h3>Terminés par année</h3>${bars(years)}</div>` : ''}
       ${vols ? `<div class="panel"><h3>Collection</h3><p><b style="font-family:var(--display);font-size:28px;font-weight:400">${vols}</b> tomes possédés</p></div>` : ''}
     </div>`;
+  const hEl = box.querySelector('.heat'); if (hEl) hEl.scrollLeft = hEl.scrollWidth;
   box.querySelector('#goal-s').onclick = () => { localStorage.setItem('goal-' + year, box.querySelector('#goal').value || 0); pStats(box); };
 }
 
@@ -869,9 +945,16 @@ const evTxt = e => {
 async function pJournal(box) {
   const ev = (await db.all('history').catch(() => [])).sort((a, b) => b.at - a.at).slice(0, 150);
   const txt = evTxt;
-  box.innerHTML = ev.length ? `<div class="panel journal">${ev.map(e => `<div class="ev" ${lib.has(e.key) ? `data-open="${h(e.key)}"` : ''}>
-      <span class="dot s-${e.type === 'status' || e.type === 'add' ? e.value : 'current'}" style="background:var(--c)"></span>
-      <span><b>${h(lib.get(e.key) ? titleOf(lib.get(e.key)) : e.title)}</b> <span class="muted">${h(txt(e))}</span></span><span class="when">${rel(e.at)}</span></div>`).join('')}</div>`
+  const EVI = { progress: ICON.play, status: ICON.check, rating: ICON.star, add: ICON.plus, remove: ICON.trash, import: ICON.dl };
+  const groups = [];
+  ev.forEach(e => { const k = dayKey(e.at); if (!groups.length || groups.at(-1).k !== k) groups.push({ k, at: e.at, list: [] }); groups.at(-1).list.push(e); });
+  const dayLbl = t => { const k = dayKey(t), d = new Date(); if (k === dayKey(d)) return "Aujourd'hui"; d.setDate(d.getDate() - 1); if (k === dayKey(d)) return 'Hier'; return new Date(t).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' }); };
+  box.innerHTML = ev.length ? groups.map(g => `<div class="jday"><div class="jd-h">${dayLbl(g.at)}<span>${g.list.length}</span></div><div class="panel journal">${g.list.map(e => {
+      const L = lib.get(e.key);
+      return `<div class="ev s-${e.type === 'status' || e.type === 'add' ? e.value : 'current'}" ${L ? `data-open="${h(e.key)}"` : ''}>
+      <span class="evi t-${e.type}">${EVI[e.type] || ICON.info}</span>
+      ${L ? `<span class="evc">${art(L)}</span>` : ''}
+      <span class="evx"><b>${h(L ? titleOf(L) : e.title)}</b><span class="muted">${h(txt(e))}</span></span><span class="when">${new Date(e.at).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span></div>`; }).join('')}</div></div>`).join('')
     : `<div class="empty"><div class="big">記</div>Ton activité apparaîtra ici.</div>`;
 }
 
@@ -882,7 +965,7 @@ async function pSettings(box) {
   const cs = { MANGA: await S.catalogState('MANGA'), ANIME: await S.catalogState('ANIME') };
   const lastBackup = localStorage.getItem('lastBackup');
   box.innerHTML = `<div class="grid2"><div>
-    <div class="panel"><h3>📥 Importer ma liste</h3>
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.dl}</span>Importer ma liste</h3>
       <p class="small muted">Récupère d'un coup ce que tu as déjà noté ailleurs. Seules les œuvres japonaises sont importées.</p>
       <div class="lbl">Depuis AniList (profil public)</div>
       <div class="row"><input class="input grow" id="al-user" placeholder="Nom d'utilisateur AniList" autocapitalize="off" autocomplete="off" style="flex:1;min-width:160px"><button class="btn shu" id="al-go">Importer</button></div>
@@ -890,26 +973,27 @@ async function pSettings(box) {
       <p class="small muted" style="margin-top:0">Sur MyAnimeList : Profil → Export, puis choisis le fichier .xml (ou .xml.gz) ici.</p>
       <button class="btn" id="mal-go">Choisir le fichier MAL</button><input type="file" id="mal-f" accept=".xml,.gz,application/xml,text/xml,application/gzip" hidden>
       <div id="imp-st" class="small" style="margin-top:10px"></div></div>
-    <div class="panel"><h3>💾 Sauvegarde et transfert</h3>
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.save}</span>Sauvegarde et transfert</h3>
       <p class="small muted">Tes données sont sur cet appareil. Exporte pour sauvegarder ou pour passer de l'iPhone au PC (iCloud Drive, AirDrop, mail…). L'import fusionne en gardant la version la plus récente de chaque œuvre.</p>
       <div class="row"><button class="btn shu" id="exp">Exporter (.json)</button><button class="btn" id="imp">Importer un fichier</button><button class="btn ghost" id="csv">Tableur (.csv)</button><input type="file" id="imp-f" accept=".json,application/json" hidden></div>
       <p class="tiny muted">${lib.size} œuvres · dernière sauvegarde : ${lastBackup ? new Date(+lastBackup).toLocaleDateString('fr') : 'jamais'}</p></div>
-    <div class="panel"><h3>📚 Catalogue hors ligne</h3>
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.book}</span>Catalogue hors ligne</h3>
       <p class="small muted">Intégré à l'app : <b style="color:var(--text)">30 700 animes et films japonais</b>. Tu peux y ajouter les catalogues complets d'AniList pour tout chercher sans réseau (téléchargés une fois, du plus populaire au moins connu, avec reprise automatique).</p>
       ${catBlock('MANGA', cs.MANGA, 'Mangas, light novels et one-shots', '≈ 60 000 titres · 45 min environ')}
       ${catBlock('ANIME', cs.ANIME, 'Animes et films (fiches AniList)', '≈ 20 000 titres · 15 min environ · complète le catalogue intégré')}
     </div>
   </div><div>
-    ${!standalone ? `<div class="panel"><h3>📲 Installer l'app</h3>${isIOS ? `<p class="small">Dans <b>Safari</b> : bouton <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>. Elle s'ouvrira en plein écran et marchera sans réseau.</p>` : `<p class="small">Dans Chrome ou Edge : icône d'installation dans la barre d'adresse, ou menu ⋮ → <b>Installer Mangathèque</b>.</p>`}${deferredInstall ? '<button class="btn shu" id="inst">Installer maintenant</button>' : ''}</div>` : ''}
-    <div class="panel"><h3>🎨 Affichage</h3>
+    ${!standalone ? `<div class="panel"><h3 class="ph3"><span class="pi">${ICON.phone}</span>Installer l'app</h3>${isIOS ? `<p class="small">Dans <b>Safari</b> : bouton <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>. Elle s'ouvrira en plein écran et marchera sans réseau.</p>` : `<p class="small">Dans Chrome ou Edge : icône d'installation dans la barre d'adresse, ou menu ⋮ → <b>Installer Mangathèque</b>.</p>`}${deferredInstall ? '<button class="btn shu" id="inst">Installer maintenant</button>' : ''}</div>` : ''}
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.palette}</span>Affichage</h3>
       <div class="lbl">Thème</div><div class="tabs" id="s-theme">${[['auto', 'Auto'], ['dark', 'Encre'], ['light', 'Papier']].map(([k, v]) => `<button data-v="${k}" class="${P.theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="lbl">Couleur d'accent</div><div class="swatches" id="s-acc">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button data-v="${k}" class="${(P.accent || 'shu') === k ? 'on' : ''}" style="--sw:${c}" aria-label="${n}"><i></i><span>${n}</span></button>`).join('')}</div>
       <div class="lbl">Titres affichés</div><div class="tabs" id="s-lang">${[['romaji', 'Rōmaji'], ['en', 'Anglais'], ['ja', '日本語']].map(([k, v]) => `<button data-v="${k}" class="${P.titleLang === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-    <div class="panel"><h3>⚙️ Application</h3>
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.gear}</span>Application</h3>
       <p class="small muted">Version ${VERSION} · stockage utilisé ${est ? (est.usage / 1048576).toFixed(1) + ' Mo' : '?'}</p>
       <div class="row"><button class="btn sm" id="upd">Chercher une mise à jour</button><button class="btn sm ghost" id="air">Rafraîchir les diffusions</button></div></div>
-    <div class="panel small muted"><h3 style="color:var(--text)">Sources et licences</h3>
+    <div class="panel small muted"><h3 class="ph3"><span class="pi">${ICON.info}</span><span style="color:var(--text)">Sources et licences</span></h3>
       <p>Données : <a href="https://anilist.co" target="_blank" rel="noopener" style="color:var(--shu)">AniList</a> (œuvres d'origine japonaise uniquement). Catalogue hors ligne : <a href="https://github.com/manami-project/anime-offline-database" target="_blank" rel="noopener" style="color:var(--shu)">anime-offline-database</a> (manami-project), licence ODbL 1.0. Police Dela Gothic One, licence SIL OFL. Couvertures © leurs ayants droit.</p></div>
-    <div class="panel"><h3>Zone sensible</h3><p class="small muted">Efface toute la bibliothèque et le journal de cet appareil.</p><button class="btn danger sm" id="wipe">Tout effacer</button></div>
+    <div class="panel danger-p"><h3 class="ph3"><span class="pi">${ICON.warn}</span>Zone sensible</h3><p class="small muted">Efface toute la bibliothèque et le journal de cet appareil.</p><button class="btn danger sm" id="wipe">Tout effacer</button></div>
   </div></div>`;
   const $ = s => box.querySelector(s);
   $('#exp').onclick = exportJSON; $('#csv').onclick = exportCSV;
@@ -917,6 +1001,7 @@ async function pSettings(box) {
   $('#al-go').onclick = () => importAniList($('#al-user').value.trim(), $('#imp-st'));
   $('#mal-go').onclick = () => $('#mal-f').click(); $('#mal-f').onchange = ev => ev.target.files[0] && importMAL(ev.target.files[0], $('#imp-st'));
   $('#s-theme').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.theme = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
+  $('#s-acc').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.accent = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
   $('#s-lang').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.titleLang = b.dataset.v; savePrefs(); pSettings(box); };
   $('#inst')?.addEventListener('click', () => { deferredInstall?.prompt(); deferredInstall = null; });
   $('#upd').onclick = async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('Indisponible'); await r.update().catch(() => {}); toast(r.installing || r.waiting ? 'Mise à jour en cours…' : 'Tu as la dernière version'); };
@@ -1074,10 +1159,12 @@ async function importMAL(file, st) {
 }
 
 // ================= Thème, installation, hors ligne =================
+const ACCENTS = { shu: ['Shu', '#ff3d2e'], sakura: ['Sakura', '#ff5c93'], ai: ['Ai', '#6d7bff'], matcha: ['Matcha', '#2fbf7a'], kin: ['Kin', '#e9a23b'], fuji: ['Fuji', '#a66bff'] };
 function applyTheme() {
   if (P.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = P.theme;
+  if (!P.accent || P.accent === 'shu') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = P.accent;
   const dark = P.theme === 'dark' || (P.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name=theme-color]').content = dark ? '#0c0c0f' : '#f3eee3';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0b0b0e' : '#f4efe5';
 }
 let deferredInstall = null;
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); deferredInstall = ev; });

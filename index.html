@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mangathèque</title>
 <meta name="description" content="Ta bibliothèque personnelle de mangas, animes et films d'animation japonais, disponible hors ligne.">
-<meta name="theme-color" content="#0c0c0f">
+<meta name="theme-color" content="#0b0b0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
-<script>try{var p=JSON.parse(localStorage.getItem('prefs2')||'{}');if(p.theme&&p.theme!=='auto')document.documentElement.dataset.theme=p.theme}catch(e){}</script>
+<script>try{var p=JSON.parse(localStorage.getItem('prefs2')||'{}');if(p.theme&&p.theme!=='auto')document.documentElement.dataset.theme=p.theme;if(p.accent&&p.accent!=='shu')document.documentElement.dataset.accent=p.accent}catch(e){}</script>
 </head>
 <body>
 <div class="shell">
@@ -28,6 +28,7 @@
     <a href="#/profile" data-r="profile"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Profil</span></a>
     <div class="tate">マンガテーク</div>
   </nav>
+  <header class="appbar" id="appbar"><button class="ab-back" aria-label="Retour"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><button class="ab-t">Mangathèque</button></header>
   <main id="main" tabindex="-1"></main>
 </div>
 <div id="offline" class="offline" hidden>● Hors ligne</div>
