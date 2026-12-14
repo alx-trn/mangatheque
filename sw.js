@@ -1,5 +1,5 @@
 // Service worker : rend l'application utilisable sans connexion.
-const VERSION = 'v3.0.0';
+const VERSION = 'v3.1.0';
 const APP_CACHE = 'app-' + VERSION;
 const DATA_CACHE = 'data-v2';          // catalogue anime (gros fichier, mis à jour à part)
 const COVER_CACHE = 'covers-v1';       // couvertures de la bibliothèque (opaques)

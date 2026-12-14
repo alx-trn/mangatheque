@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -148,7 +148,7 @@ async function plusOne(key) {
   await save(e);
   const undo = { label: 'Annuler', fn: async () => { Object.assign(e, before); await save(e); toast('Annulé'); } };
   if (e.status !== 'completed') toast(`${titleOf(e)} · ${e.progress}${e.total ? '/' + e.total : ''} ${short(e.kind)}`, undo);
-  else toast(`« ${titleOf(e)} » terminé ! 🎉`, undo);
+  else { toast(`« ${titleOf(e)} » terminé ! 🎉`, undo); askRating(e); }
 }
 async function quickAdd(key) {
   if (ex.term) rememberSearch(ex.term);
@@ -156,7 +156,7 @@ async function quickAdd(key) {
   if (!m) return;
   if (lib.has(key)) { location.hash = '#/m/' + enc(key); return; }
   await addToLib(m, 'planning');
-  toast(`Ajouté à « ${stLabel('planning', m.kind)} »`);
+  toast(`Ajouté à « ${stLabel('planning', m.kind)} »`, { label: 'Modifier', fn: () => openSheet(key) });
   refresh();
 }
 
@@ -187,7 +187,17 @@ $ab?.querySelector('.ab-back')?.addEventListener('click', () => { if (history.le
 $ab?.querySelector('.ab-t')?.addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
 let prevTab = 'home';
 function refresh() { const y = scrollY; render(); requestAnimationFrame(() => scrollTo(0, y)); }
-addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+const scrollMem = new Map();
+let curHash = location.hash;
+addEventListener('scroll', () => { scrollMem.set(curHash, scrollY); }, { passive: true });
+addEventListener('hashchange', () => {
+  const from = curHash; curHash = location.hash;
+  const back = from.startsWith('#/m/') && !location.hash.startsWith('#/m/') && scrollMem.has(location.hash);
+  const y = scrollMem.get(location.hash);
+  render();
+  if (back) { requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => { if (Math.abs(scrollY - y) > 40) scrollTo(0, y); }, 400); }
+  else scrollTo(0, 0);
+});
 
 // Délégation globale des clics
 document.addEventListener('click', ev => {
@@ -199,7 +209,7 @@ document.addEventListener('click', ev => {
   const nav = ev.target.closest('[data-sh]');
   if (nav) {
     ev.preventDefault(); ev.stopPropagation();
-    const sh = nav.parentElement.querySelector('.shelf, .hero-track');
+    const sh = nav.closest('.shelf-w').querySelector('.shelf, .hero-track');
     const step = sh.classList.contains('hero-track') ? heroStep(sh) : Math.max(160, sh.clientWidth * .8);
     sh.scrollBy({ left: Number(nav.dataset.sh) * step, behavior: 'smooth' }); return;
   }
@@ -225,7 +235,7 @@ function poster(e, { browse = false } = {}) {
       ${L?.favorite ? '<span class="heart">❤️</span>' : ''}
       ${!L && x.score ? `<span class="score">★ ${x.score.toFixed(1)}</span>` : ''}
       ${canPlus ? `<button class="plus" data-plus="${h(e.key)}" aria-label="Ajouter 1 ${unit(L.kind, 1)}">+1</button>` : ''}
-      ${browse ? (L ? `<span class="add in" aria-label="Dans ma bibliothèque">✓</span>` : `<button class="add" data-quick="${h(e.key)}" aria-label="Ajouter à ma liste">+</button>`) : ''}
+      ${browse ? (L ? `<span class="add in" aria-label="Dans ma bibliothèque">${ICON.check}</span>` : `<button class="add" data-quick="${h(e.key)}" aria-label="Ajouter à ma liste">${ICON.plus}</button>`) : ''}
       ${L && !browse ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ''}
     </div>
     <div class="t">${h(titleOf(x))}</div><div class="m">${h(meta)}</div></div>`;
@@ -240,7 +250,7 @@ function listRow(e) {
     ${canPlus ? `<button class="iconbtn shu" data-plus="${h(e.key)}" aria-label="+1">+1</button>` : ''}</div>`;
 }
 const top = (title, sub = '', right = '') => `<div class="top"><div class="grow">${sub ? `<div class="sub">${sub}</div>` : ''}<h1>${title}</h1></div>${right}</div>`;
-const shelf = (items, cls = '') => `<div class="shelf-w"><button class="sh-nav prev" data-sh="-1" aria-label="Précédent" tabindex="-1">${ICON.back}</button><div class="shelf ${cls}">${items.join('')}</div><button class="sh-nav next" data-sh="1" aria-label="Suivant" tabindex="-1">${ICON.back}</button></div>`;
+const shelf = (items, cls = '') => `<div class="shelf-w"><div class="shelf ${cls}">${items.join('')}</div><div class="scrub"><button class="sb-btn" data-sh="-1" aria-label="Précédent">${ICON.back}</button><div class="sb-track"><i></i></div><button class="sb-btn nx" data-sh="1" aria-label="Suivant">${ICON.back}</button></div></div>`;
 // Flèches gauche/droite + centrage des rangées courtes
 function syncShelf(sh) {
   const w = sh.parentElement; if (!w?.classList.contains('shelf-w')) return;
@@ -248,7 +258,40 @@ function syncShelf(sh) {
   w.classList.toggle('fit', max <= 2);
   w.classList.toggle('at-start', sh.scrollLeft <= 4);
   w.classList.toggle('at-end', sh.scrollLeft >= max - 4);
+  const th = w.querySelector(':scope>.scrub .sb-track i');
+  if (th && max > 2) { const f = sh.clientWidth / sh.scrollWidth; th.style.width = (f * 100) + '%'; th.style.transform = `translateX(${(sh.scrollLeft / max) * (1 / f - 1) * 100}%)`; }
 }
+// Glisser à la souris (PC) + barre de défilement cliquable / déplaçable
+let dragMoved = false;
+document.addEventListener('pointerdown', ev => {
+  if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+  const track = ev.target.closest('.sb-track');
+  const sh = track ? track.closest('.shelf-w').querySelector('.shelf, .hero-track') : ev.target.closest('.shelf, .hero-track');
+  if (!sh) return;
+  const max = sh.scrollWidth - sh.clientWidth;
+  if (track) {
+    const r = track.getBoundingClientRect();
+    const jump = x => { sh.style.scrollBehavior = 'auto'; sh.style.scrollSnapType = 'none'; sh.scrollLeft = Math.max(0, Math.min(1, (x - r.left) / r.width)) * max; };
+    jump(ev.clientX); ev.preventDefault();
+    const mv = e => jump(e.clientX), up = () => { sh.style.scrollBehavior = ''; sh.style.scrollSnapType = ''; removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); return;
+  }
+  const x0 = ev.clientX, l0 = sh.scrollLeft;
+  dragMoved = false;
+  const mv = e => {
+    const dx = e.clientX - x0;
+    if (!dragMoved && Math.abs(dx) < 6) return;
+    if (!dragMoved) { dragMoved = true; sh.style.scrollSnapType = 'none'; sh.style.scrollBehavior = 'auto'; sh.classList.add('dragging'); }
+    sh.scrollLeft = l0 - dx;
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    if (dragMoved) { sh.classList.remove('dragging'); sh.style.scrollBehavior = ''; sh.style.scrollSnapType = ''; setTimeout(() => { dragMoved = false; }, 0); }
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+document.addEventListener('click', ev => { if (dragMoved) { ev.preventDefault(); ev.stopPropagation(); dragMoved = false; } }, true);
+document.addEventListener('dragstart', ev => { if (ev.target.closest?.('.shelf, .hero-track')) ev.preventDefault(); });
 function initShelves(root = $main) {
   root.querySelectorAll('.shelf, .hero-track').forEach(sh => {
     if (!sh._init) { sh._init = 1; sh.addEventListener('scroll', () => { syncShelf(sh); if (sh.classList.contains('hero-track')) syncHero(sh); }, { passive: true }); shelfRO.observe(sh); }
@@ -333,10 +376,9 @@ function heroSlide(hero) {
 }
 function heroCarousel(list) {
   if (list.length === 1) return `<div class="hero-c single">${heroSlide(list[0])}</div>`;
-  return `<div class="hero-c shelf-w"><button class="sh-nav prev" data-sh="-1" aria-label="Précédent">${ICON.back}</button>
+  return `<div class="hero-c shelf-w">
     <div class="hero-track">${list.map(heroSlide).join('')}</div>
-    <button class="sh-nav next" data-sh="1" aria-label="Suivant">${ICON.back}</button>
-    <div class="hero-dots">${list.map((e, k) => `<button data-hd="${k}" class="${k ? '' : 'on'}" aria-label="${h(titleOf(e))}"></button>`).join('')}</div></div>`;
+    <div class="hero-dots"><button class="sb-btn" data-sh="-1" aria-label="Précédent">${ICON.back}</button>${list.map((e, k) => `<button data-hd="${k}" class="${k ? '' : 'on'}" aria-label="${h(titleOf(e))}"></button>`).join('')}<button class="sb-btn nx" data-sh="1" aria-label="Suivant">${ICON.back}</button></div></div>`;
 }
 // Temps restant estimé (animes) : épisodes restants × durée
 function timeLeft(e) {
@@ -613,6 +655,89 @@ function openManual() {
   };
   openModal();
 }
+// ===== Actions rapides (appui long / clic droit) et note de fin =====
+function applyStatus(L, st) {
+  if (L.status === st) return;
+  L.status = st;
+  if (st === 'current' && !L.startDate) L.startDate = today();
+  if (st === 'completed') { if (L.total) L.progress = L.total; else if (L.kind === 'film') L.progress = 1; if (!L.endDate) L.endDate = today(); }
+  log(L, 'status', st);
+}
+async function openSheet(key) {
+  const L = lib.get(key);
+  const m = L || seen.get(key) || await db.get('media', key).catch(() => null);
+  if (!m) return;
+  const k = m.kind;
+  $modal.innerHTML = `<div class="mh sheet-h"><div class="sc">${art(m)}</div><div class="grow" style="min-width:0"><h3>${h(titleOf(m))}</h3>
+      <div class="small muted">${h([FMT[m.format] || KIND1[k], m.year].filter(Boolean).join(' · '))}${L ? ` · <span class="s-${L.status}"><span class="dot"></span> ${h(stLabel(L.status, k))}</span>` : ''}</div></div>
+      <button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+    <div class="mb"><div class="lbl">${L ? 'Statut' : 'Ajouter à ma liste'}</div>
+      <div class="status-row" id="sh-st">${STATUSES.map(st => `<button data-st="${st}" class="s-${st} ${L?.status === st ? 'on' : ''}"><span class="dot"></span>${h(stLabel(st, k))}</button>`).join('')}</div>
+      <div class="acts">
+        ${L && k !== 'film' && L.status !== 'completed' && !(L.total && L.progress >= L.total) ? `<button class="qa" data-a="plus">${ICON.plus}<span>${k === 'manga' ? 'Chapitre' : 'Épisode'} ${(L.progress || 0) + 1} ${k === 'manga' ? 'lu' : 'vu'}</span><small>${L.progress || 0}${L.total ? '/' + L.total : ''}</small></button>` : ''}
+        ${L ? `<button class="qa" data-a="fav">${ICON.heart}<span>${L.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</span></button>` : ''}
+        <button class="qa" data-a="open">${ICON.ext}<span>Ouvrir la fiche</span></button>
+        ${L ? `<button class="qa danger" data-a="del">${ICON.trash}<span>Retirer de ma liste</span></button>` : ''}
+      </div></div>`;
+  openModal();
+  $modal.querySelector('#sh-st').onclick = async ev => {
+    const b = ev.target.closest('[data-st]'); if (!b) return;
+    const st = b.dataset.st;
+    $modal.close();
+    if (!L) { const e = await addToLib(m, st); toast(`Ajouté à « ${stLabel(st, k)} »`); refresh(); if (st === 'completed') askRating(e); return; }
+    const was = L.status; applyStatus(L, st); await save(L);
+    toast(`${titleOf(L)} → ${stLabel(st, k)}`);
+    if (was !== 'completed' && st === 'completed') askRating(L);
+  };
+  $modal.querySelector('.acts').onclick = async ev => {
+    const b = ev.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a; $modal.close();
+    if (a === 'plus') plusOne(key);
+    if (a === 'fav') { L.favorite = !L.favorite; await save(L); toast(L.favorite ? 'Ajouté aux favoris' : 'Retiré des favoris'); }
+    if (a === 'open') location.hash = '#/m/' + enc(key);
+    if (a === 'del') {
+      const snap = { ...L };
+      lib.delete(key); await db.del('library', key); log(L, 'remove'); refresh();
+      toast('Retiré de ta liste', { label: 'Annuler', fn: async () => { lib.set(key, snap); await db.put('library', snap); refresh(); } });
+    }
+  };
+}
+function askRating(L) {
+  if (!L || L.rating || L.kind === 'manga' && !L.total) return;
+  setTimeout(() => {
+    if ($modal.open) return;
+    $modal.innerHTML = `<div class="mh"><h3>Terminé ! 🎉</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+      <div class="mb rate-sh"><div class="sc">${art(L, true)}</div><p>Quelle note donnes-tu à <b>${h(titleOf(L))}</b> ?</p>
+        <div class="pips" id="rs">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}">${i + 1}</button>`).join('')}</div>
+        <button class="btn ghost sm" data-x style="margin-top:14px">Plus tard</button></div>`;
+    openModal();
+    const pips = [...$modal.querySelectorAll('#rs button')];
+    pips.forEach((b, i) => { b.onmouseenter = () => pips.forEach((x, j) => x.classList.toggle('on', j <= i)); });
+    $modal.querySelector('#rs').onmouseleave = () => pips.forEach(x => x.classList.remove('on'));
+    $modal.querySelector('#rs').onclick = async ev => {
+      const b = ev.target.closest('[data-r]'); if (!b) return;
+      L.rating = Number(b.dataset.r); log(L, 'rating', L.rating);
+      pips.forEach((x, j) => x.classList.toggle('on', j < L.rating));
+      await save(L); setTimeout(() => $modal.close(), 250); toast(`Noté ${L.rating}/10`);
+    };
+  }, 450);
+}
+// Appui long (mobile) et clic droit (PC) sur une œuvre
+let lpT = null;
+document.addEventListener('pointerdown', ev => {
+  if (ev.pointerType === 'mouse') return;
+  const el = ev.target.closest('[data-open]'); if (!el || libSel || el.closest('dialog')) return;
+  const x0 = ev.clientX, y0 = ev.clientY;
+  clearTimeout(lpT);
+  lpT = setTimeout(() => { dragMoved = true; navigator.vibrate?.(12); openSheet(el.dataset.open); }, 480);
+  const cancel = e => { if (!e || e.type !== 'pointermove' || Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(lpT); removeEventListener('pointermove', cancel); removeEventListener('pointerup', cancel); removeEventListener('pointercancel', cancel); } };
+  addEventListener('pointermove', cancel, { passive: true }); addEventListener('pointerup', cancel); addEventListener('pointercancel', cancel);
+}, { passive: true });
+document.addEventListener('contextmenu', ev => {
+  const el = ev.target.closest('[data-open]'); if (!el || libSel || el.closest('dialog')) return;
+  ev.preventDefault();
+  if (!$modal.open) openSheet(el.dataset.open);
+});
 function openModal() { if (!$modal.open) $modal.showModal(); }
 $modal.addEventListener('click', ev => {
   if (ev.target.closest('[data-x]')) return $modal.close();
@@ -773,19 +898,20 @@ function bindTrack(L) {
     if (L.status === 'completed') { if (L.total) L.progress = L.total; else if (L.kind === 'film') L.progress = 1; if (!L.endDate) L.endDate = today(); }
     if (L.status === 'current' && !L.startDate) L.startDate = today();
     log(L, 'status', L.status); await up();
+    if (L.status === 'completed') askRating(L);
   };
   $main.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => {
     const was = L.status; setProgress(L, (L.progress || 0) + Number(b.dataset.step)); await up();
-    if (was !== 'completed' && L.status === 'completed') toast(`« ${titleOf(L)} » terminé ! 🎉`);
+    if (was !== 'completed' && L.status === 'completed') { toast(`« ${titleOf(L)} » terminé ! 🎉`); askRating(L); }
   });
   $main.querySelector('.epg')?.addEventListener('toggle', ev => { P.epOpen = ev.target.open; savePrefs(); });
   $main.querySelector('#t-eps')?.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-ep]'); if (!b) return;
     const n = Number(b.dataset.ep), was = L.status;
     setProgress(L, n === L.progress ? n - 1 : n); await up();
-    if (was !== 'completed' && L.status === 'completed') toast(`« ${titleOf(L)} » terminé ! 🎉`);
+    if (was !== 'completed' && L.status === 'completed') { toast(`« ${titleOf(L)} » terminé ! 🎉`); askRating(L); }
   });
-  $main.querySelector('#t-done')?.addEventListener('click', async () => { setProgress(L, L.total); if (L.kind === 'manga' && L.volumes) L.volProgress = L.volumes; await up(); toast(`« ${titleOf(L)} » terminé ! 🎉`); });
+  $main.querySelector('#t-done')?.addEventListener('click', async () => { setProgress(L, L.total); if (L.kind === 'manga' && L.volumes) L.volProgress = L.volumes; await up(); toast(`« ${titleOf(L)} » terminé ! 🎉`); askRating(L); });
   $main.querySelector('#t-tags').onclick = async ev => {
     const b = ev.target.closest('[data-tag]'); if (!b) return;
     let t = b.dataset.tag;
