@@ -197,6 +197,43 @@ export async function franchise(id, type, { max = 60 } = {}) {
   return out;
 }
 
+// Recommandations AniList de plusieurs œuvres d'un coup (requête avec alias)
+export async function recosFor(ids) {
+  if (!ids.length) return {};
+  const q = `query{ ${ids.map((id, i) => `m${i}: Media(id:${Number(id)}){ id recommendations(perPage:12, sort:RATING_DESC){ nodes{ rating mediaRecommendation{ ${FIELDS} } } } }`).join(' ')} }`;
+  const d = await gql(q, {});
+  const out = {};
+  ids.forEach((id, i) => {
+    out[id] = (d['m' + i]?.recommendations?.nodes || []).filter(n => n.mediaRecommendation && n.mediaRecommendation.countryOfOrigin === 'JP' && !n.mediaRecommendation.isAdult)
+      .map(n => ({ r: n.rating || 0, m: fromAniList(n.mediaRecommendation) }));
+  });
+  return out;
+}
+// Tous les animes d'une saison (jusqu'à 300)
+export async function seasonAll(season, year) {
+  const q = `query($s:MediaSeason,$y:Int,$p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage}
+    media(type:ANIME, season:$s, seasonYear:$y, countryOfOrigin:"JP", isAdult:false, format_not_in:[MUSIC], sort:[POPULARITY_DESC]){ ${FIELDS} } } }`;
+  const out = []; let p = 1, more = true;
+  while (more && p <= 6) { const d = await gql(q, { s: season, y: year, p }); out.push(...d.Page.media.map(fromAniList)); more = d.Page.pageInfo.hasNextPage; p++; if (more) await sleep(500); }
+  remember(out);
+  return out;
+}
+// ISBN -> titre du livre (Google Books, puis Open Library)
+export async function isbnLookup(isbn) {
+  try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+    const j = await r.json();
+    const v = j.items?.[0]?.volumeInfo;
+    if (v?.title) return { title: [v.title, v.subtitle].filter(Boolean).join(' - '), authors: v.authors || [], cover: v.imageLinks?.thumbnail?.replace('http:', 'https:') || '' };
+  } catch {}
+  try {
+    const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+    const j = await r.json(); const v = j['ISBN:' + isbn];
+    if (v?.title) return { title: [v.title, v.subtitle].filter(Boolean).join(' - '), authors: (v.authors || []).map(a => a.name), cover: v.cover?.medium || '' };
+  } catch {}
+  return null;
+}
+
 // ---------- Catalogues hors ligne ----------
 export const norm = s => (s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9぀-ヿ一-鿿]+/g, ' ').trim();
