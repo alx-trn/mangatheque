@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -507,7 +507,7 @@ async function vDetail(key) {
   const full = seen.get(key)?.relations ? seen.get(key) : await db.get('media', key).catch(() => null);
   drawDetail(key, full?.relations ? { ...m, ...pickExtra(full), ...(lib.get(key) ? {} : {}) } : m);
   // Compléter avec AniList (synopsis, suites, recommandations…)
-  if (m.anilistId && navigator.onLine && (!full?.relations || Date.now() - (full.fetchedAt || 0) > 3 * 864e5)) {
+  if (m.anilistId && navigator.onLine && (!full?.relations || !full.chars || Date.now() - (full.fetchedAt || 0) > 3 * 864e5)) {
     try {
       const d = await S.details(m.anilistId);
       d.fetchedAt = Date.now();
