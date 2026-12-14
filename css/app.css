@@ -587,3 +587,27 @@ body:not([data-route=home]) .scrub{margin-left:0}
 .rate-sh .sc{width:84px;height:120px;margin:4px auto 12px;border-radius:12px}
 .rate-sh p{margin:0 0 16px;font-size:15px}
 .rate-sh .pips button{height:44px}
+
+/* ===== v3.1.1 : page Profil / Statistiques ===== */
+#p-body{margin-top:20px!important}
+body[data-route=profile] .kpis{gap:14px}
+@media (max-width:520px){body[data-route=profile] .kpis{gap:10px}}
+body[data-route=profile] .kpi{padding:18px 18px 16px}
+.heat-p{margin:16px 0}
+.sgrid{display:grid;gap:16px}
+.sgrid>.panel{margin:0;display:flex;flex-direction:column}
+@media (min-width:960px){.sgrid{grid-template-columns:1fr 1fr;align-items:stretch}.heat-p{margin:16px 0}}
+.sgrid .panel>.row{flex:1}
+.sgrid .panel h3{margin-bottom:12px}
+@media (min-width:960px){
+  .heat{grid-template-rows:repeat(7,auto);grid-auto-columns:minmax(0,1fr);gap:4px;overflow:visible}
+  .heat i{width:auto!important;height:auto!important;aspect-ratio:1;border-radius:4px}
+}
+@media (min-width:960px){.sgrid>.panel:last-child:nth-child(odd){grid-column:1/-1}}
+.vbars{flex:1;display:grid;grid-template-columns:repeat(10,1fr);gap:6px;min-height:150px;align-items:stretch}
+.vb{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.vb b{font-size:12px;height:16px;font-variant-numeric:tabular-nums}
+.vb span{flex:1;width:100%;max-width:34px;border-radius:8px;background:var(--surface-3);display:flex;align-items:flex-end;overflow:hidden}
+.vb i{display:block;width:100%;background:linear-gradient(180deg,#ffd46b,var(--gold));border-radius:8px;min-height:0;transition:height .6s var(--ease)}
+.vb small{font-size:12px;color:var(--muted);font-weight:700}
+.vb.z small{color:var(--faint)}

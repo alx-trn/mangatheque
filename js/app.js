@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '3.1.0';
+const VERSION = '3.1.1';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -999,13 +999,13 @@ function heatmap(days, weeks = 26) {
     const lv = n ? Math.min(4, 1 + Math.floor(3 * n / mx)) : 0;
     cells.push(`<i class="l${lv}" title="${d.toLocaleDateString('fr', { day: 'numeric', month: 'short' })} : ${n} action${n > 1 ? 's' : ''}"></i>`);
   }
-  return { html: `<div class="heat">${cells.join('')}</div><div class="heat-leg"><span>${active} jour${active > 1 ? 's' : ''} actif${active > 1 ? 's' : ''} sur 6 mois</span><span class="grow"></span>Moins <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Plus</div>`, active };
+  return { html: `<div class="heat">${cells.join('')}</div><div class="heat-leg"><span>${active} jour${active > 1 ? 's' : ''} actif${active > 1 ? 's' : ''} sur ${weeks > 30 ? '12' : '6'} mois</span><span class="grow"></span>Moins <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> Plus</div>`, active };
 }
 
 // ================= Profil : stats, journal, réglages =================
 async function vProfile() {
   const tab = routeParts()[1] || 'stats';
-  $main.innerHTML = `${top('Profil', 'Mangathèque v' + VERSION)}
+  $main.innerHTML = `${top('Profil')}
     <div class="tabs" style="max-width:480px">${[['stats', 'Statistiques'], ['journal', 'Journal'], ['settings', 'Réglages']].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div id="p-body" style="margin-top:18px"></div>`;
   $main.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('button'); if (b) location.replace('#/profile/' + b.dataset.t); };
@@ -1027,7 +1027,7 @@ async function pStats(box) {
   const rated = all.filter(e => e.rating);
   const avg = rated.length ? (rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1) : '–';
   const g = {}; all.filter(e => e.status !== 'dropped' && e.status !== 'planning').forEach(e => (e.genres || []).forEach(x => g[x] = (g[x] || 0) + 1));
-  const topG = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const topG = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const st = STATUSES.map(s => [s, all.filter(e => e.status === s).length]);
   const ys = {}; done.forEach(e => { const y = (e.endDate || '').slice(0, 4); if (y) ys[y] = (ys[y] || 0) + 1; });
   const years = Object.entries(ys).sort((a, b) => b[0] - a[0]).slice(0, 6);
@@ -1035,7 +1035,7 @@ async function pStats(box) {
   const bars = (rows, cls = '') => { const mx = Math.max(1, ...rows.map(r => r[1])); return rows.map(([l, n, c]) => `<div class="hbar ${c || ''}"><span>${h(l)}</span><span class="b"><i style="width:${100 * n / mx}%"></i></span><b>${n}</b></div>`).join(''); };
   const hours = Math.round(min / 60);
   const act = await activity();
-  const hm = heatmap(act.days);
+  const hm = heatmap(act.days, innerWidth >= 960 ? 52 : 26);
   box.innerHTML = `
     <div class="kpis">
       <div class="kpi"><b>${by('anime').length}</b><span>animes</span></div><div class="kpi"><b>${by('manga').length}</b><span>mangas</span></div>
@@ -1043,15 +1043,15 @@ async function pStats(box) {
       <div class="kpi"><b>${eps.toLocaleString('fr')}</b><span>épisodes vus</span></div><div class="kpi"><b>${ch.toLocaleString('fr')}</b><span>chapitres lus</span></div>
       <div class="kpi"><b>${hours.toLocaleString('fr')} h</b><span>≈ ${(hours / 24).toFixed(1)} jours d'écran</span></div><div class="kpi"><b>${avg}</b><span>note moyenne</span></div>
     </div>
-    <div class="panel heat-p" style="margin-top:14px"><h3 class="ph3"><span class="pi">${ICON.flame}</span>Activité<span class="grow"></span>${act.streak ? `<span class="streak">${ICON.flame}${act.streak} jour${act.streak > 1 ? 's' : ''} d'affilée</span>` : ''}</h3>${hm.html}</div>
-    <div class="cols2" style="margin-top:14px">
+    <div class="panel heat-p"><h3 class="ph3"><span class="pi">${ICON.flame}</span>Activité<span class="grow"></span>${act.streak ? `<span class="streak">${ICON.flame}${act.streak} jour${act.streak > 1 ? 's' : ''} d'affilée</span>` : ''}</h3>${hm.html}</div>
+    <div class="sgrid">
       <div class="panel"><h3>Objectif ${year}</h3>
         <div class="row" style="gap:18px;margin-top:10px"><div class="ring" style="--p:${goal ? Math.min(100, 100 * doneYear / goal) : 0}"><div><b>${doneYear}</b><span class="tiny muted">${goal ? 'sur ' + goal : 'terminés'}</span></div></div>
           <div class="grow"><p class="small muted">${goal ? (doneYear >= goal ? 'Objectif atteint, bravo ! 🎉' : `Encore ${goal - doneYear} œuvre${goal - doneYear > 1 ? 's' : ''} à terminer cette année.`) : 'Fixe-toi un nombre d\'œuvres à terminer cette année.'}</p>
           <div class="row"><input class="input" id="goal" type="number" inputmode="numeric" min="0" value="${goal || ''}" placeholder="ex. 50" style="width:110px;padding:9px 12px"><button class="btn sm" id="goal-s">OK</button></div></div></div></div>
       <div class="panel"><h3>Par statut</h3>${bars(st.map(([s, n]) => [stLabel(s, 'anime'), n, 's-' + s]))}</div>
       ${topG.length ? `<div class="panel"><h3>Genres favoris</h3>${bars(topG.map(([x, n]) => [GENRES[x] || x, n]))}</div>` : ''}
-      ${rated.length ? `<div class="panel"><h3>Mes notes</h3>${bars(dist.map((n, i) => [`${i + 1}/10`, n]).reverse())}</div>` : ''}
+      ${rated.length ? `<div class="panel"><h3>Mes notes <span class="muted small" style="font-weight:600">· moyenne ${avg}</span></h3><div class="vbars">${dist.map((n, i) => `<div class="vb${n ? '' : ' z'}"><b>${n || ''}</b><span><i style="height:${100 * n / Math.max(1, ...dist)}%"></i></span><small>${i + 1}</small></div>`).join('')}</div></div>` : ''}
       ${years.length ? `<div class="panel"><h3>Terminés par année</h3>${bars(years)}</div>` : ''}
       ${vols ? `<div class="panel"><h3>Collection</h3><p><b style="font-family:var(--display);font-size:28px;font-weight:400">${vols}</b> tomes possédés</p></div>` : ''}
     </div>`;
