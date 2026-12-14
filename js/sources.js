@@ -171,6 +171,32 @@ export async function byMalIds(ids, type) {
   return out;
 }
 
+// Toute une franchise (saisons, films, OAV…) dans l'ordre de sortie, en suivant les liens AniList
+const FR_FOLLOW = ['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY', 'ALTERNATIVE', 'SUMMARY', 'COMPILATION'];
+export async function franchise(id, type, { max = 60 } = {}) {
+  const q = `query($ids:[Int]){ Page(perPage:50){ media(id_in:$ids){ ${FIELDS}
+    relations{ edges{ relationType node{ id type countryOfOrigin isAdult } } } } } }`;
+  const got = new Map(), queue = [id], queued = new Set([id]);
+  while (queue.length && got.size < max) {
+    const batch = queue.splice(0, 50);
+    const d = await gql(q, { ids: batch });
+    for (const m of d.Page.media || []) {
+      got.set(m.id, m);
+      for (const e of m.relations?.edges || []) {
+        const n = e.node;
+        if (!n || queued.has(n.id) || n.type !== type || n.countryOfOrigin !== 'JP' || n.isAdult || !FR_FOLLOW.includes(e.relationType)) continue;
+        queued.add(n.id); queue.push(n.id);
+      }
+    }
+    if (queue.length) await sleep(700);
+  }
+  const date = m => (m.startDate?.year || 9999) * 10000 + (m.startDate?.month || 12) * 100 + (m.startDate?.day || 28);
+  const list = [...got.values()].filter(m => m.countryOfOrigin === 'JP' && !m.isAdult && m.format !== 'MUSIC').sort((a, b) => date(a) - date(b) || a.id - b.id);
+  const out = list.map(m => ({ ...fromAniList(m), date: date(m), released: m.status !== 'NOT_YET_RELEASED' }));
+  remember(out);
+  return out;
+}
+
 // ---------- Catalogues hors ligne ----------
 export const norm = s => (s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9぀-ヿ一-鿿]+/g, ' ').trim();
