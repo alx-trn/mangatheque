@@ -1,11 +1,11 @@
 // Service worker : rend l'application utilisable sans connexion.
-const VERSION = 'v1.0.0';
+const VERSION = 'v2.0.0';
 const APP_CACHE = 'app-' + VERSION;
-const DATA_CACHE = 'data-v1';          // catalogue anime (gros fichier, mis à jour à part)
+const DATA_CACHE = 'data-v2';          // catalogue anime (gros fichier, mis à jour à part)
 const COVER_CACHE = 'covers-v1';       // couvertures de la bibliothèque (opaques)
 const IMG_CACHE = 'img-runtime-v1';    // couvertures vues pendant les recherches
 const APP_FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/db.js', 'js/sources.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'manifest.webmanifest', 'fonts/dela-gothic-one-latin-400-normal.woff2', 'fonts/dela-gothic-one-latin-ext-400-normal.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const CATALOG = 'data/anime-catalog.json';
 
 self.addEventListener('install', ev => {
