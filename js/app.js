@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.3.0';
+const VERSION = '3.3.1';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -1863,6 +1863,11 @@ function bindRemind(box) {
 // ================= Scanner un tome (code-barres ISBN) =================
 let scanStop = null;
 function parseVolume(title) {
+  const r = parseVolume0(title);
+  r.series = r.series.replace(/\s*[-–—:,(]\s*(?:nouvelle |new )?(?:é|e)dition.*$/i, '').replace(/\s*[-–—:,(]?\s*\b(?:perfect|deluxe|ultimate|collector|double|kanzenban|int[ée]grale|coffret)\b.*$/i, '').trim() || r.series;
+  return r;
+}
+function parseVolume0(title) {
   const t = title.replace(/\s+/g, ' ').trim();
   let m = t.match(/^(.*?)[\s,.:\-–—(]*\b(?:tome|t|vol(?:ume)?|n°|no|#|book)\.?\s*(\d{1,3})\b/i);
   if (m && m[1]) return { series: m[1].replace(/[\s\-–—,:.]+$/, ''), vol: +m[2] };
