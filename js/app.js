@@ -1,7 +1,7 @@
 import { db } from './db.js';
 import * as S from './sources.js';
 
-const VERSION = '3.1.2';
+const VERSION = '3.1.3';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -1153,10 +1153,10 @@ function catBlock(type, st, label, hint) {
   return `<div class="catblk" id="cat-${type}">
     <div class="row"><b class="grow">${label}</b><span class="small" data-c="count">${total ? total.toLocaleString('fr') + ' titres' : '—'}${st.done && !run ? ' ✓' : ''}</span></div>
     <div class="dl"><i data-c="bar" style="width:${pct}%"></i></div>
-    <p class="tiny muted" data-c="info">${run ? (d.wait ? `Pause demandée par AniList (${d.wait} s), reprise automatique…` : 'Téléchargement en cours… garde l\'app ouverte.') : st.done ? 'Complet. « Mettre à jour » ajoute les nouveautés.' : hint}</p>
+    <p class="tiny muted" data-c="info">${!run && d?.error ? 'Interrompu : ' + h(d.error) + ' — « Télécharger le reste » reprend là où ça s\'est arrêté.' : run ? (d.wait ? `Pause demandée par AniList (${d.wait} s), reprise automatique…` : 'Téléchargement en cours… garde l\'app ouverte.') : st.done ? 'Complet. « Mettre à jour » ajoute les nouveautés.' : hint}</p>
     <div class="row">${run ? `<button class="btn sm" data-cat="${type}:stop">Pause</button>`
       : st.done ? `<button class="btn sm" data-cat="${type}:redo">Mettre à jour</button>`
-      : `<button class="btn sm shu" data-cat="${type}:${st.total ? 'all' : 'ess'}">${st.total ? 'Continuer' : 'Les essentiels'}</button>${st.total ? '' : `<button class="btn sm" data-cat="${type}:all">Tout télécharger</button>`}`}
+      : `<button class="btn sm shu" data-cat="${type}:${st.total ? 'all' : 'ess'}">${st.total ? (st.page > 100 || st.total >= 4900 ? 'Télécharger le reste' : 'Continuer') : 'Les essentiels'}</button>${st.total ? '' : `<button class="btn sm" data-cat="${type}:all">Tout télécharger</button>`}`}
       ${st.total && !run ? `<button class="btn sm ghost" data-cat="${type}:reset">Effacer</button>` : ''}</div></div>`;
 }
 function catProgress(d) {

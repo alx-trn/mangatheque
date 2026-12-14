@@ -288,39 +288,97 @@ export async function searchSeen(term, kind) {
 const dls = {};
 export function downloadState(type) { return dls[type]; }
 export function anyDownloadRunning() { return Object.values(dls).some(d => d?.running); }
+// AniList refuse d'aller au-delà de 5 000 résultats par requête (100 pages de 50) :
+// phase 1 = les 5 000 plus populaires ; phase 2 = tout le catalogue découpé par date de début
+// (tranches d'un an, recoupées en mois si une tranche dépasse 5 000 titres), sans doublons.
+const POP_PAGES = 100;
+const ix = (y, m = 0) => y * 13 + m;                       // index "mois" (0 = mois inconnu)
+const fz = i => Math.floor(i / 13) * 10000 + (i % 13) * 100; // index -> FuzzyDateInt
+function initialSlices() {
+  const now = new Date().getFullYear(), out = ['nodate', [ix(1800), ix(1960)]];
+  for (let y = 1960; y <= now + 2; y++) out.push([ix(y), ix(y + 1)]);
+  out.push([ix(now + 3), ix(2999)]);
+  return out;
+}
+const sliceFilter = sl => sl === 'nodate' ? 'startDate:null' : `startDate_greater:${fz(sl[0]) - 1}, startDate_lesser:${fz(sl[1])}`;
+
 export async function downloadCatalog(type, { maxPages = Infinity, onProgress } = {}) {
   if (dls[type]?.running) { if (onProgress) dls[type].onProgress = onProgress; return; }
   const st = await catalogState(type);
-  const dl = dls[type] = { running: true, page: st.page, total: st.total, done: false, error: '', onProgress };
+  const dl = dls[type] = { running: true, page: st.page, total: st.total, done: false, error: '', onProgress,
+    slices: st.slices || null, sp: st.sp || 1 };
   const fields = type === 'MANGA' ? 'chapters volumes' : 'episodes';
-  const q = `query($p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage}
-    media(type:${type}, countryOfOrigin:"JP", isAdult:false, sort:[POPULARITY_DESC, ID]){
-      id idMal format ${fields} startDate{year} title{romaji english native} synonyms coverImage{medium} averageScore } } }`;
+  const F = `id idMal format ${fields} startDate{year} title{romaji english native} synonyms coverImage{medium} averageScore`;
+  const base = `type:${type}, countryOfOrigin:"JP", isAdult:false`;
+  const qPop = `query($p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage} media(${base}, sort:[POPULARITY_DESC, ID]){ ${F} } } }`;
+  const qSl = sl => `query($p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage} media(${base}, ${sliceFilter(sl)}, sort:ID){ ${F} } } }`;
+  const qProbe = sl => `query{ Page(page:${POP_PAGES},perPage:50){ pageInfo{hasNextPage} media(${base}, ${sliceFilter(sl)}, sort:ID){ id } } }`;
   const emit = () => dl.onProgress?.(dl);
+  const save = done => db.put('kv', { page: dl.page, done, total: dl.total, slices: dl.slices, sp: dl.sp, updated: Date.now() }, 'cat-' + type);
+  const call = async (q, v) => {
+    for (;;) {
+      try { return await gql(q, v, { retry: 0 }); }
+      catch (e) {
+        if (!(e instanceof RateLimitError)) throw e;
+        dl.wait = e.wait || 60; emit(); await sleep(dl.wait * 1000); dl.wait = 0;
+        if (!dl.running) return null;
+      }
+    }
+  };
+  const deep = e => /depth|5000/i.test(e?.message || '');
+  let seenIds = null;
   try {
     while (dl.running && dl.page <= maxPages) {
-      let d;
-      try { d = await gql(q, { p: dl.page }, { retry: 0 }); }
-      catch (e) {
-        if (e instanceof RateLimitError) { dl.wait = e.wait || 60; emit(); await sleep(dl.wait * 1000); dl.wait = 0; continue; }
-        throw e;
+      const phase2 = dl.page > POP_PAGES;
+      let media, more;
+      if (!phase2) {
+        let d;
+        try { d = await call(qPop, { p: dl.page }); }
+        catch (e) { if (deep(e)) { dl.page = POP_PAGES + 1; continue; } throw e; }
+        if (!d) break;
+        media = d.Page.media || []; more = true;
+        if (!d.Page.pageInfo.hasNextPage || !media.length) { dl.page = POP_PAGES; } // tout tient en phase 1
+      } else {
+        if (!dl.slices) { dl.slices = initialSlices(); dl.sp = 1; }
+        if (!dl.slices.length) { dl.done = true; await save(true); break; }
+        if (!seenIds) { // identifiants déjà enregistrés, pour éviter les doublons
+          seenIds = new Set();
+          for (const k of await db.keys('mcat')) if (String(k).startsWith(type + ':')) ((await db.get('mcat', k)) || []).forEach(it => seenIds.add(it[0]));
+        }
+        const sl = dl.slices[0];
+        let d;
+        try { d = await call(qSl(sl), { p: dl.sp }); }
+        catch (e) { if (deep(e)) { dl.slices.shift(); dl.sp = 1; await save(!dl.slices.length); continue; } throw e; }
+        if (!d) break;
+        media = d.Page.media || [];
+        const next = d.Page.pageInfo.hasNextPage && media.length > 0;
+        // Tranche trop grosse (plus de 5 000 titres) ? on la coupe en deux avant d'aller plus loin
+        if (next && dl.sp === 1 && sl !== 'nodate' && sl[1] - sl[0] > 1) {
+          await sleep(1200);
+          const p = await call(qProbe(sl)).catch(e => { if (deep(e)) return { Page: { pageInfo: { hasNextPage: true } } }; throw e; });
+          if (!p) break;
+          if (p.Page.pageInfo.hasNextPage) { const mid = Math.floor((sl[0] + sl[1]) / 2); dl.slices.splice(0, 1, [sl[0], mid], [mid, sl[1]]); }
+        }
+        if (dl.slices[0] === sl) { if (next && dl.sp < POP_PAGES) dl.sp++; else { dl.slices.shift(); dl.sp = 1; } }
+        media = media.filter(m => !seenIds.has(m.id));
+        media.forEach(m => seenIds.add(m.id));
+        more = dl.slices.length > 0;
       }
-      const items = d.Page.media.map(m => {
+      const items = media.map(m => {
         const syn = [m.title.english, m.title.native, ...(m.synonyms || [])].filter(t => t && t !== m.title.romaji);
-        const base = [m.id, m.idMal || 0, m.title.romaji || m.title.english || m.title.native];
+        const b = [m.id, m.idMal || 0, m.title.romaji || m.title.english || m.title.native];
         const s = [...new Set(syn)].slice(0, 5).join('|'), sc = m.averageScore ? Math.round(m.averageScore) / 10 : 0;
         return type === 'MANGA'
-          ? [...base, Math.max(0, M_FMT.indexOf(m.format)), m.chapters || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc, m.volumes || 0]
-          : [...base, Math.max(0, A_FMT.indexOf(m.format)), m.episodes || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc];
+          ? [...b, Math.max(0, M_FMT.indexOf(m.format)), m.chapters || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc, m.volumes || 0]
+          : [...b, Math.max(0, A_FMT.indexOf(m.format)), m.episodes || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc];
       });
-      await db.put('mcat', items, type + ':' + dl.page);
+      if (items.length) { await db.put('mcat', items, type + ':' + dl.page); dl.page++; }
+      else if (!phase2) dl.page++;
       dl.total += items.length;
-      const more = d.Page.pageInfo.hasNextPage;
-      dl.page++;
-      await db.put('kv', { page: dl.page, done: !more, total: dl.total, updated: Date.now() }, 'cat-' + type);
+      await save(!more);
       emit();
       if (!more) { dl.done = true; break; }
-      await sleep(2200);
+      await sleep(items.length ? 2200 : 1200);
     }
   } catch (e) { dl.error = e.message || String(e); }
   dl.running = false;
