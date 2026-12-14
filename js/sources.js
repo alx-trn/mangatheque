@@ -87,6 +87,10 @@ export async function details(id) {
   const q = `query($id:Int){ Media(id:$id){ ${FIELDS} description(asHtml:false)
     studios(isMain:true){nodes{name}}
     tags{name rank isMediaSpoiler}
+    externalLinks{ site url type language }
+    trailer{ id site }
+    characters(perPage:14, sort:[ROLE, RELEVANCE, ID]){ edges{ role node{ name{full native} image{medium} }
+      voiceActors(language:JAPANESE, sort:[RELEVANCE, ID]){ name{full native} } } }
     relations{ edges{ relationType node{ ${FIELDS} } } }
     recommendations(perPage:12, sort:RATING_DESC){ nodes{ mediaRecommendation{ ${FIELDS} } } } } }`;
   const m = (await gql(q, { id })).Media;
@@ -94,6 +98,10 @@ export async function details(id) {
   base.synopsis = cleanDesc(m.description || '');
   base.studios = (m.studios?.nodes || []).map(n => n.name);
   base.tags = (m.tags || []).filter(t => !t.isMediaSpoiler && t.rank >= 60).slice(0, 10).map(t => t.name);
+  base.links = (m.externalLinks || []).filter(l => l.url && (l.type === 'STREAMING' || l.type === 'INFO' && /manga|book|kindle|izneo/i.test(l.site)))
+    .map(l => ({ site: l.site, url: l.url, lang: l.language || '' })).slice(0, 12);
+  base.trailer = m.trailer?.site === 'youtube' ? 'https://www.youtube.com/watch?v=' + m.trailer.id : m.trailer?.site === 'dailymotion' ? 'https://www.dailymotion.com/video/' + m.trailer.id : '';
+  base.chars = (m.characters?.edges || []).filter(e => e.node).map(e => ({ name: e.node.name.full, ja: e.node.name.native || '', img: e.node.image?.medium || '', role: e.role, va: e.voiceActors?.[0]?.name.full || '' }));
   base.relations = (m.relations?.edges || []).filter(e => e.node && e.node.countryOfOrigin === 'JP' && !e.node.isAdult && REL[e.relationType])
     .map(e => ({ rel: e.relationType, ...fromAniList(e.node) }));
   base.recos = (m.recommendations?.nodes || []).map(n => n.mediaRecommendation).filter(x => x && x.countryOfOrigin === 'JP' && !x.isAdult).map(fromAniList);
@@ -177,7 +185,7 @@ function animePic(p) {
   return p;
 }
 
-const cat = { anime: null, manga: null };
+const cat = { anime: null, dlAnime: null, manga: null };
 let animeP = null;
 
 export function loadAnimeCatalog() {
@@ -188,13 +196,24 @@ export function loadAnimeCatalog() {
   return animeP;
 }
 
-export async function loadMangaCatalog(force) {
-  if (cat.manga && !force) return cat.manga;
-  const pages = await db.all('mcat');
-  const items = pages.flat();
-  cat.manga = { items, index: items.map(it => ' ' + norm(it[2] + ' ' + it[7].replace(/\|/g, ' ')) + ' ') };
-  return cat.manga;
+// Catalogues téléchargés depuis AniList, rangés par pages : clés « MANGA:n » et « ANIME:n »
+async function migrateV2() {
+  const old = await db.get('kv', 'mcat-state').catch(() => null);
+  if (!old) return;
+  const keys = await db.keys('mcat');
+  for (const k of keys) if (typeof k === 'number') { const v = await db.get('mcat', k); await db.put('mcat', v, 'MANGA:' + k); await db.del('mcat', k); }
+  await db.put('kv', old, 'cat-MANGA'); await db.del('kv', 'mcat-state');
 }
+const migrated = migrateV2().catch(() => {});
+
+async function loadDownloaded(type) {
+  await migrated;
+  const keys = (await db.keys('mcat')).filter(k => String(k).startsWith(type + ':'));
+  const items = [];
+  for (const k of keys) items.push(...((await db.get('mcat', k)) || []));
+  return { items, index: items.map(it => ' ' + norm(it[2] + ' ' + it[7].replace(/\|/g, ' ')) + ' ') };
+}
+export async function catalogState(type) { await migrated; return (await db.get('kv', 'cat-' + type)) || { page: 1, total: 0, done: false }; }
 
 function fromAnimeItem(it) {
   const [al, mal, title, t, eps, year, pic, syn, score, src] = it;
@@ -226,7 +245,8 @@ function searchIn(c, term, filter, conv, limit) {
     const idx = c.index[i];
     if (!toks.every(t => idx.includes(t))) continue;
     const nt = ' ' + norm(it[2]) + ' ';
-    let rank = (it[8] || 0) * 2 - (it[0] || it[1] ? 0 : 30);
+    const yr = it[5] || 0;
+    let rank = (it[8] || 0) * 2 - (it[0] || it[1] ? 0 : 30) - nt.length * 0.35 - (yr > new Date().getFullYear() ? 12 : 0);
     if (nt.trim() === q) rank += 100; else if (nt.startsWith(' ' + q)) rank += 50; else if (nt.includes(' ' + q)) rank += 25;
     hits.push([rank, it]);
   }
@@ -236,11 +256,24 @@ function searchIn(c, term, filter, conv, limit) {
 
 export async function searchOffline(term, kind, limit = 60) {
   if (kind === 'manga') {
-    const c = await loadMangaCatalog();
-    return searchIn(c, term, null, fromMangaItem, limit);
+    if (!cat.manga) cat.manga = await loadDownloaded('MANGA');
+    return searchIn(cat.manga, term, null, fromMangaItem, limit);
   }
+  const film = kind === 'film';
   const c = await loadAnimeCatalog();
-  return searchIn(c, term, it => (kind === 'film') === (it[3] === 1), fromAnimeItem, limit);
+  if (!cat.dlAnime) cat.dlAnime = await loadDownloaded('ANIME');
+  const a = searchIn(c, term, it => film === (it[3] === 1), fromAnimeItem, limit);
+  const b = searchIn(cat.dlAnime, term, it => film === (it[3] === 1), fromAnimeItem, limit);
+  const out = new Map();
+  for (const x of [...b, ...a]) {
+    const dup = out.has(x.key) || (x.malId && [...out.values()].some(y => y.malId === x.malId));
+    if (!dup) out.set(x.key, x);
+  }
+  return [...out.values()].sort((x, y) => rankOf(y, term) - rankOf(x, term)).slice(0, limit);
+}
+function rankOf(m, term) {
+  const q = norm(term), t = norm(m.title);
+  return (m.score || 0) * 2 + (t === q ? 100 : t.startsWith(q) ? 50 : t.includes(q) ? 25 : 0) - (m.anilistId || m.malId ? 0 : 30) - t.length * 0.35 - ((m.year || 0) > new Date().getFullYear() ? 12 : 0);
 }
 
 export async function searchSeen(term, kind) {
@@ -251,43 +284,53 @@ export async function searchSeen(term, kind) {
     q.every(t => norm([m.title, m.titleEn, m.titleJa, ...(m.altTitles || [])].join(' ')).includes(t))).slice(0, 60);
 }
 
-// Téléchargement du catalogue manga japonais depuis AniList, page par page (reprend là où il s'est arrêté)
-let dl = null;
-export function mangaDownloadState() { return dl; }
-export async function downloadMangaCatalog({ maxPages = Infinity, onProgress } = {}) {
-  if (dl?.running) return;
-  const st = (await db.get('kv', 'mcat-state')) || { page: 1, done: false, total: 0 };
-  dl = { running: true, page: st.page, total: st.total, done: false, error: '' };
-  const q = `query($p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage total}
-    media(type:MANGA, countryOfOrigin:"JP", isAdult:false, sort:[POPULARITY_DESC, ID]){
-      id idMal format chapters volumes startDate{year} title{romaji english native} synonyms coverImage{medium} averageScore } } }`;
+// Téléchargement d'un catalogue japonais complet depuis AniList, page par page (reprend là où il s'est arrêté)
+const dls = {};
+export function downloadState(type) { return dls[type]; }
+export function anyDownloadRunning() { return Object.values(dls).some(d => d?.running); }
+export async function downloadCatalog(type, { maxPages = Infinity, onProgress } = {}) {
+  if (dls[type]?.running) { if (onProgress) dls[type].onProgress = onProgress; return; }
+  const st = await catalogState(type);
+  const dl = dls[type] = { running: true, page: st.page, total: st.total, done: false, error: '', onProgress };
+  const fields = type === 'MANGA' ? 'chapters volumes' : 'episodes';
+  const q = `query($p:Int){ Page(page:$p,perPage:50){ pageInfo{hasNextPage}
+    media(type:${type}, countryOfOrigin:"JP", isAdult:false, sort:[POPULARITY_DESC, ID]){
+      id idMal format ${fields} startDate{year} title{romaji english native} synonyms coverImage{medium} averageScore } } }`;
+  const emit = () => dl.onProgress?.(dl);
   try {
     while (dl.running && dl.page <= maxPages) {
       let d;
       try { d = await gql(q, { p: dl.page }, { retry: 0 }); }
       catch (e) {
-        if (e instanceof RateLimitError) { dl.wait = e.wait; onProgress?.(dl); await sleep((e.wait || 60) * 1000); dl.wait = 0; continue; }
+        if (e instanceof RateLimitError) { dl.wait = e.wait || 60; emit(); await sleep(dl.wait * 1000); dl.wait = 0; continue; }
         throw e;
       }
       const items = d.Page.media.map(m => {
         const syn = [m.title.english, m.title.native, ...(m.synonyms || [])].filter(t => t && t !== m.title.romaji);
-        return [m.id, m.idMal || 0, m.title.romaji || m.title.english || m.title.native, Math.max(0, M_FMT.indexOf(m.format)),
-          m.chapters || 0, m.startDate?.year || 0, m.coverImage?.medium || '', [...new Set(syn)].slice(0, 5).join('|'),
-          m.averageScore ? Math.round(m.averageScore) / 10 : 0, m.volumes || 0];
+        const base = [m.id, m.idMal || 0, m.title.romaji || m.title.english || m.title.native];
+        const s = [...new Set(syn)].slice(0, 5).join('|'), sc = m.averageScore ? Math.round(m.averageScore) / 10 : 0;
+        return type === 'MANGA'
+          ? [...base, Math.max(0, M_FMT.indexOf(m.format)), m.chapters || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc, m.volumes || 0]
+          : [...base, Math.max(0, A_FMT.indexOf(m.format)), m.episodes || 0, m.startDate?.year || 0, m.coverImage?.medium || '', s, sc];
       });
-      await db.put('mcat', items, dl.page);
+      await db.put('mcat', items, type + ':' + dl.page);
       dl.total += items.length;
       const more = d.Page.pageInfo.hasNextPage;
       dl.page++;
-      await db.put('kv', { page: dl.page, done: !more, total: dl.total, updated: Date.now() }, 'mcat-state');
-      onProgress?.(dl);
+      await db.put('kv', { page: dl.page, done: !more, total: dl.total, updated: Date.now() }, 'cat-' + type);
+      emit();
       if (!more) { dl.done = true; break; }
       await sleep(2200);
     }
   } catch (e) { dl.error = e.message || String(e); }
   dl.running = false;
-  cat.manga = null;
-  onProgress?.(dl);
+  if (type === 'MANGA') cat.manga = null; else cat.dlAnime = null;
+  emit();
 }
-export function stopMangaDownload() { if (dl) dl.running = false; }
-export async function resetMangaCatalog() { stopMangaDownload(); await db.clear('mcat'); await db.del('kv', 'mcat-state'); cat.manga = null; }
+export function stopDownload(type) { if (dls[type]) dls[type].running = false; }
+export async function resetCatalog(type) {
+  stopDownload(type);
+  for (const k of await db.keys('mcat')) if (String(k).startsWith(type + ':')) await db.del('mcat', k);
+  await db.del('kv', 'cat-' + type);
+  if (type === 'MANGA') cat.manga = null; else cat.dlAnime = null;
+}
