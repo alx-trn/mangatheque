@@ -821,3 +821,114 @@ h2.sec .more{min-height:32px}
 .badges.all .bdg{display:flex}
 .tlink{color:var(--shu);font-weight:750;display:inline-flex;align-items:center;min-height:32px}
 .hbar a.hb-l{color:inherit;display:inline-flex;align-items:center;min-height:30px}
+
+/* ===================== v3.5 ===================== */
+:root[data-accent=yuki]{--shu:#3d9fdb;--shu-2:#76bde8}
+.swatches{grid-template-columns:repeat(7,1fr)}
+@media (max-width:520px){.swatches{grid-template-columns:repeat(4,1fr)}}
+.swatches button[data-v=kisetsu].on{border-color:var(--shu);background:color-mix(in srgb,var(--shu) 12%,var(--surface-2))}
+.swatches button[data-v=kisetsu] i{box-shadow:0 3px 10px rgba(0,0,0,.25)}
+
+/* Décor saisonnier (accueil) */
+.top{position:relative}
+.kdeco{position:absolute;inset:-40px 0 -60px;pointer-events:none;overflow:hidden;z-index:-1}
+.kdeco i{position:absolute;top:-14px;left:var(--x);width:9px;height:9px;opacity:0;animation:kfall var(--d) linear infinite;animation-delay:var(--w)}
+.k-haru i{background:#ffb7cf;border-radius:9px 0 9px 0}
+.k-natsu i{width:5px;height:5px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ffe27a}
+.k-aki i{background:#e9873b;border-radius:0 9px 0 9px}
+.k-fuyu i{width:6px;height:6px;border-radius:50%;background:#e9f4ff;box-shadow:0 0 4px rgba(200,230,255,.8)}
+@keyframes kfall{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:.85}90%{opacity:.6}100%{transform:translate(40px,190px) rotate(320deg);opacity:0}}
+
+/* Mode soirée */
+body[data-route=soir] .rail,body[data-route=soir] .appbar{display:none}
+body[data-route=soir]{background:#050507}
+.soir{max-width:720px;margin:0 auto;padding-bottom:40px;color:#ece8e0}
+.sr-h{display:flex;align-items:center;gap:12px;margin:6px 0 18px}
+.sr-h h1{font-family:var(--display);font-size:30px;margin:0;font-weight:400}
+.sr-h .sub{color:#8b8796;font-size:13px;font-weight:700}
+.sr-moon{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--shu) 16%,#121218);color:var(--shu)}
+.sr-list{display:flex;flex-direction:column;gap:12px}
+.sr-c{display:flex;align-items:center;gap:14px;padding:12px;border-radius:var(--r-lg);background:#111116;border:1px solid rgba(255,255,255,.06)}
+.sr-art{width:74px;flex:none;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:#1a1a20;cursor:pointer}
+.sr-art img{width:100%;height:100%;object-fit:cover}
+.sr-i{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sr-t{font-size:16.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sr-p{font-size:14px;color:#a7a3b0}.sr-p b{font-size:22px;color:#fff;font-weight:800;margin-right:2px}
+.sr-c .pbar{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;display:block}
+.sr-c .pbar i{display:block;height:100%;background:var(--shu);border-radius:4px}
+.sr-plus{flex:none;width:76px;height:76px;border-radius:24px;border:0;background:var(--shu);color:var(--on-shu);font-size:26px;font-weight:900;box-shadow:0 8px 24px color-mix(in srgb,var(--shu) 35%,transparent);transition:transform .15s var(--ease)}
+.sr-plus:active{transform:scale(.9)}
+.sr-plus:disabled{background:#26262d;color:#6c6876;box-shadow:none}
+.sr-pk{display:flex;margin:22px auto 0}
+@media (max-width:420px){.sr-art{width:60px}.sr-plus{width:66px;height:66px;font-size:23px}.sr-t{font-size:15px}}
+
+/* Souvenirs */
+.memo{margin-top:6px;text-align:left}
+.moods{display:flex;flex-wrap:wrap;gap:6px}
+.moods button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-2);font-weight:700;font-size:13px;color:var(--muted)}
+.moods button span{font-size:18px;line-height:1}
+.moods button.on{border-color:var(--shu);color:var(--text);background:color-mix(in srgb,var(--shu) 14%,var(--surface-2))}
+.memo-ph{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.ph-thumb{position:relative;width:96px;height:72px;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.ph-thumb img{width:100%;height:100%;object-fit:cover}
+.ph-thumb .iconbtn{position:absolute;top:3px;right:3px;width:28px;height:28px;min-height:28px;background:rgba(0,0,0,.55);color:#fff;border:0}
+.ph-thumb .iconbtn svg{width:14px;height:14px}
+.memo-ph label.btn{cursor:pointer;min-height:38px}
+.rate-sh .memo{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.memo-c{flex:none;width:132px;cursor:pointer}
+.mc-art{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--surface-2)}
+.mc-art>img,.mc-art .mc-ph{width:100%;height:100%;object-fit:cover}
+.mc-art .mc-ph{position:absolute;inset:0}
+.mc-mood{position:absolute;right:6px;bottom:6px;z-index:2;font-size:20px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.5);backdrop-filter:blur(6px)}
+.memo-c .t{font-weight:750;font-size:13px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.memo-c .m{font-size:11.5px;color:var(--muted)}
+
+/* Nouveaux tomes */
+.vol-m{color:var(--shu)!important;font-weight:750}
+.vol-list{display:flex;flex-direction:column;gap:8px}
+.vol-list .li .iconbtn+.iconbtn{margin-left:2px}
+.vol-chk{margin:10px 0 4px;gap:10px;align-items:center}
+
+/* Export AniList */
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:14px}
+.steps li{line-height:1.45}
+.steps .btn{display:inline-flex}
+
+/* Quiz */
+.quiz{max-width:640px;margin:0 auto}
+.qz-start{text-align:center;padding:10px 0}
+.qz-h{margin:0 auto 12px;width:64px;height:64px;font-size:30px}
+.qz-modes{display:flex;flex-direction:column;gap:10px;margin-top:18px;text-align:left}
+.qz-modes .fr-btn:disabled{opacity:.5}
+.qz-top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px}
+.qz-s{display:inline-flex;align-items:center;gap:5px;color:var(--gold)}
+.qz-s svg{width:16px;height:16px}
+.qz-bar{height:5px;border-radius:5px;background:var(--surface-2);margin:10px 0 18px;overflow:hidden}
+.qz-bar i{display:block;height:100%;background:var(--shu);border-radius:5px;transition:width .4s var(--ease)}
+.qz-card{display:flex;gap:20px;align-items:flex-start}
+.qz-art{width:170px;flex:none;aspect-ratio:2/3;border-radius:18px;overflow:hidden;background:var(--surface-2);box-shadow:var(--e2)}
+.qz-art img{width:100%;height:100%;object-fit:cover;transition:filter .5s var(--ease),transform .5s var(--ease)}
+.qz-art.blur img{filter:blur(14px) saturate(1.2);transform:scale(1.15)}
+.qz-q{flex:1;min-width:0}
+.qz-q h2{font-size:19px;line-height:1.3;margin:0 0 12px}
+.qz-syn{font-size:14px;line-height:1.55;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin:0 0 12px}
+.qz-opts{display:flex;flex-direction:column;gap:8px}
+.qz-opts button{text-align:left;min-height:48px;padding:10px 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface);font-weight:700;font-size:14.5px;color:var(--text);transition:transform .12s var(--ease),background .2s}
+.qz-opts button:not(:disabled):active{transform:scale(.98)}
+.qz-opts button.ok{background:color-mix(in srgb,var(--matcha) 20%,var(--surface));border-color:var(--matcha)}
+.qz-opts button.ko{background:color-mix(in srgb,var(--danger) 18%,var(--surface));border-color:var(--danger)}
+.qz-opts button.dim{opacity:.5}
+.qz-after{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-weight:800}
+.qz-end{text-align:center;padding:24px 0}
+.qz-big{font-family:var(--display);font-size:72px;line-height:1;color:var(--shu)}
+.qz-big small{font-size:28px;color:var(--muted)}
+.qz-end h2{margin:12px 0 4px}
+.qz-rec{color:var(--gold);font-weight:800}
+@media (max-width:600px){.qz-card{flex-direction:column;align-items:stretch}.qz-art{width:min(52vw,190px);margin:0 auto}}
+.h-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.h-chips:empty{display:none}
+#h-streak:empty{display:none}
+.soir-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:32px;padding:4px 12px 4px 9px;border-radius:999px;background:color-mix(in srgb,var(--shu) 13%,transparent);color:var(--shu);font:750 12.5px/1.2 var(--body)}
+.soir-chip svg{width:15px;height:15px}
+body:not([data-route=home]) .h-chips{justify-content:flex-start}
+body[data-route=home] .vol-list{max-width:720px;margin:0 auto}

@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.4.1';
+const VERSION = '3.5.0';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -43,6 +43,7 @@ function toast(msg, action) {
 }
 const I = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${d}</svg>`;
 const ICON = {
+  quiz: I('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.3"/>'), moon: I('<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>'), camera: I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   dl: I('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'), save: I('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
   book: I('<path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z"/><path d="M4 20.5A2.5 2.5 0 016.5 18H20v3H6.5"/>'),
   phone: I('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'), palette: I('<path d="M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.6-1.6 0-1.3-1-1.5-1-2.6 0-.9.7-1.6 1.6-1.6H17a4 4 0 004-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
@@ -175,8 +176,9 @@ function render() {
   document.querySelectorAll('.rail a[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === r || (r === 'm' && a.dataset.r === prevTab)));
   if (r !== 'm') prevTab = r;
   document.body.dataset.route = r;
-  const view = { home: vHome, library: vLibrary, explore: vExplore, calendar: vCalendar, profile: vProfile, m: () => vDetail(decodeURIComponent(arg || '')), season: () => vSeason(arg), studio: () => vPerson('studio', arg), staff: () => vPerson('staff', arg), lists: vLists, list: () => vList(arg) }[r] || vHome;
+  const view = { home: vHome, library: vLibrary, explore: vExplore, calendar: vCalendar, profile: vProfile, m: () => vDetail(decodeURIComponent(arg || '')), season: () => vSeason(arg), studio: () => vPerson('studio', arg), staff: () => vPerson('staff', arg), lists: vLists, list: () => vList(arg), soir: vSoir, quiz: vQuiz }[r] || vHome;
   view();
+  if (r === 'explore' && arg === 'search') setTimeout(() => document.getElementById('x-q')?.focus(), 80);
   $main.classList.remove('enter'); void $main.offsetWidth; $main.classList.add('enter');
   syncAppbar();
 }
@@ -341,14 +343,15 @@ async function vHome() {
   const needBackup = lib.size >= 10 && Date.now() - lastB > 30 * 864e5 && Date.now() - Number(localStorage.getItem('backupSnooze') || 0) > 7 * 864e5;
   const upcoming = all.filter(e => e.nextEp && e.nextEp.at * 1000 > Date.now() && ['current', 'planning', 'paused'].includes(e.status)).sort((a, b) => a.nextEp.at - b.nextEp.at);
   $main.innerHTML = `
-    <div class="top"><span class="hanko" aria-hidden="true">漫</span><div class="grow"><div class="sub">${hello} · ${new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Mangathèque</h1><div id="h-streak"></div></div>
-      <a class="iconbtn" href="#/explore" aria-label="Rechercher">${ICON.search}</a></div>
+    <div class="top"><span class="hanko" aria-hidden="true">漫</span><div class="grow"><div class="sub">${hello} · ${new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Mangathèque</h1><div class="h-chips"><span id="h-streak"></span>${current.length ? `<a class="soir-chip" href="#/soir">${ICON.moon}Mode soirée</a>` : ''}</div></div>
+      <a class="iconbtn" href="#/explore" aria-label="Rechercher">${ICON.search}</a>${seasonDeco()}</div>
     ${heroes.length ? heroCarousel(heroes)
       : `<div class="empty-hero"><span class="hanko" style="margin:0 auto">始</span><h3>${lib.size ? 'Rien en cours' : 'Commence ta collection'}</h3>
           <p class="muted">${lib.size ? 'Lance un titre de ta liste « À voir », ou trouve ta prochaine pépite.' : 'Ajoute les animes, mangas et films que tu as vus ou lus. Tout reste sur ton appareil, même hors ligne.'}</p>
           <div class="row" style="justify-content:center;margin-top:14px"><a class="btn shu" href="#/explore">${ICON.search} Explorer le catalogue</a>${lib.size ? '' : `<a class="btn" href="#/profile/settings">Importer ma liste</a>`}</div></div>`}
     <div class="h-duo">${goalCard()}${lib.size ? `<button class="fr-btn pick-c" id="h-pick"><span class="pi">${ICON.dice}</span><span class="grow"><b>Que regarder ce soir ?</b><span class="tiny muted">Une idée tirée de ta liste, selon ton temps dispo</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>` : ''}</div>
     ${marathonShelf()}
+    <div id="h-vol"></div>
     ${needBackup ? `<div class="notice" style="align-items:center">💾<div class="grow">${lastB ? 'Ta dernière sauvegarde date de plus d\'un mois.' : 'Tu n\'as encore jamais sauvegardé ta bibliothèque.'} Tes données ne sont que sur cet appareil.</div><button class="btn sm shu" id="h-bk">Sauvegarder</button><button class="btn sm ghost" id="h-bk-x" aria-label="Plus tard">Plus tard</button></div>` : ''}
     ${fresh.length ? `<h2 class="sec">Nouveaux épisodes <small>sortis au Japon</small></h2>${shelf(fresh.map(e => `<div class="poster" data-open="${h(e.key)}"><div class="art">${art(e)}<span class="tag s-completed"><span class="dot"></span>Ép. ${(e.progress || 0) + 1} dispo</span><button class="plus" data-plus="${h(e.key)}" aria-label="Épisode vu">+1</button></div><div class="t">${h(titleOf(e))}</div><div class="m">vu ${e.progress || 0}/${e.total || '?'}</div></div>`))}` : ''}
     ${current.length > heroes.length ? `<h2 class="sec">Aussi en cours <small>${current.length - heroes.length}</small><a class="more" href="#/library" data-st="current">Tout voir</a></h2>${shelf(current.slice(heroes.length, 40).map(e => poster(e)))}` : ''}
@@ -363,6 +366,7 @@ async function vHome() {
   $main.querySelector('[data-st]')?.addEventListener('click', () => { P.libStatus = 'current'; savePrefs(); });
   activity().then(a => { const el = document.getElementById('h-streak'); if (el && a.streak >= 2) el.innerHTML = `<a class="streak" href="#/profile">${ICON.flame}${a.streak} jours d'affilée</a>`; });
   homeRecos();
+  homeVolumes();
   homeOnline();
   refreshAiring();
 }
@@ -717,14 +721,19 @@ async function openSheet(key) {
   };
 }
 function askRating(L) {
-  if (!L || L.rating || L.kind === 'manga' && !L.total) return;
+  if (!L) return;
+  const rate = !L.rating && !(L.kind === 'manga' && !L.total);
   setTimeout(() => {
     if ($modal.open) return;
     $modal.innerHTML = `<div class="mh"><h3>Terminé ! 🎉</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
-      <div class="mb rate-sh"><div class="sc">${art(L, true)}</div><p>Quelle note donnes-tu à <b>${h(titleOf(L))}</b> ?</p>
-        <div class="pips" id="rs">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}">${i + 1}</button>`).join('')}</div>
-        <button class="btn ghost sm" data-x style="margin-top:14px">Plus tard</button></div>`;
+      <div class="mb rate-sh"><div class="sc">${art(L, true)}</div>
+        ${rate ? `<p>Quelle note donnes-tu à <b>${h(titleOf(L))}</b> ?</p>
+        <div class="pips" id="rs">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}">${i + 1}</button>`).join('')}</div>` : `<p>Garde un souvenir de <b>${h(titleOf(L))}</b>.</p>`}
+        ${memoHtml(L)}
+        <button class="btn ghost sm" data-x style="margin-top:14px">${rate ? 'Plus tard' : 'Fermer'}</button></div>`;
     openModal();
+    bindMemo($modal, L, () => { if (routeParts()[0] === 'm') refresh(); });
+    if (!rate) return;
     const pips = [...$modal.querySelectorAll('#rs button')];
     pips.forEach((b, i) => { b.onmouseenter = () => pips.forEach((x, j) => x.classList.toggle('on', j <= i)); });
     $modal.querySelector('#rs').onmouseleave = () => pips.forEach(x => x.classList.remove('on'));
@@ -732,7 +741,7 @@ function askRating(L) {
       const b = ev.target.closest('[data-r]'); if (!b) return;
       L.rating = Number(b.dataset.r); log(L, 'rating', L.rating);
       pips.forEach((x, j) => x.classList.toggle('on', j < L.rating));
-      await save(L); setTimeout(() => $modal.close(), 250); toast(`Noté ${L.rating}/10`);
+      await save(L); toast(`Noté ${L.rating}/10`);
     };
   }, 450);
 }
@@ -903,6 +912,7 @@ function trackCard(L, pct) {
     <div class="lbl">Ma note ${L.rating ? `<b style="color:var(--gold)">${L.rating}/10</b>` : ''}</div>
     <div class="pips" id="t-rate">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}" class="${L.rating >= i + 1 ? 'on' : ''}" aria-label="${i + 1} sur 10">${i + 1}</button>`).join('')}</div>
     <div class="row" style="margin-top:14px"><button class="btn sm fav ${L.favorite ? 'on' : ''}" id="t-fav">${ICON.heart}${L.favorite ? 'Coup de cœur' : 'Coup de cœur ?'}</button></div>
+    ${L.status === 'completed' ? memoHtml(L) : ''}
     <details class="more-d" id="t-more" ${P.trackMore ? 'open' : ''}><summary>Dates, étiquettes et notes<span class="muted">${[L.startDate && 'dates', (L.labels || []).length && (L.labels.length + ' étiquette' + (L.labels.length > 1 ? 's' : '')), L.notes && 'note', Object.keys(L.epNotes || {}).length && (Object.keys(L.epNotes).length + ' note' + (Object.keys(L.epNotes).length > 1 ? 's' : '') + ' par ' + (k === 'manga' ? 'chapitre' : 'épisode'))].filter(Boolean).join(' · ')}</span></summary>
     <div class="two"><div><div class="lbl">Commencé le</div><input class="input" id="t-start" type="date" value="${h(L.startDate || '')}"></div>
       <div><div class="lbl">Terminé le</div><input class="input" id="t-end" type="date" value="${h(L.endDate || '')}"></div></div>
@@ -918,6 +928,7 @@ function trackCard(L, pct) {
 }
 function bindTrack(L) {
   const up = async () => { await save(L); };
+  bindMemo($main, L);
   $main.querySelector('#t-status').onclick = async ev => {
     const b = ev.target.closest('[data-st]'); if (!b || b.dataset.st === L.status) return;
     L.status = b.dataset.st;
@@ -1040,7 +1051,7 @@ function heatmap(days, weeks = 26) {
 // ================= Profil : stats, journal, réglages =================
 async function vProfile() {
   const tab = routeParts()[1] || 'stats';
-  $main.innerHTML = `${top('Profil')}
+  $main.innerHTML = `${top('Profil', '', `<a class="iconbtn" href="#/quiz" aria-label="Quiz" title="Quiz">${ICON.quiz}</a>`)}
     <div class="tabs ptabs">${[['stats', 'Stats'], ['recap', 'Récap'], ['collection', 'Collection'], ['journal', 'Journal'], ['settings', 'Réglages']].map(([k, v]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div id="p-body" style="margin-top:18px"></div>`;
   $main.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('button'); if (b) location.replace('#/profile/' + b.dataset.t); };
@@ -1108,6 +1119,7 @@ const evTxt = e => {
     if (e.type === 'rating') return e.value ? `noté ${e.value}/10` : 'note retirée';
     if (e.type === 'remove') return 'retiré de la bibliothèque';
     if (e.type === 'import') return 'importé';
+    if (e.type === 'mood') { const m = moodOf(e.value); return m ? `souvenir : ${m[1]} ${m[2].toLowerCase()}` : 'souvenir'; }
     return e.type;
 };
 async function pJournal(box) {
@@ -1117,13 +1129,16 @@ async function pJournal(box) {
   const groups = [];
   ev.forEach(e => { const k = dayKey(e.at); if (!groups.length || groups.at(-1).k !== k) groups.push({ k, at: e.at, list: [] }); groups.at(-1).list.push(e); });
   const dayLbl = t => { const k = dayKey(t), d = new Date(); if (k === dayKey(d)) return "Aujourd'hui"; d.setDate(d.getDate() - 1); if (k === dayKey(d)) return 'Hier'; return new Date(t).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' }); };
-  box.innerHTML = ev.length ? groups.map(g => `<div class="jday"><div class="jd-h">${dayLbl(g.at)}<span>${g.list.length}</span></div><div class="panel journal">${g.list.map(e => {
+  const memos = [...lib.values()].filter(L => L.hasPhoto || L.mood).sort((a, b) => (b.endDate || '').localeCompare(a.endDate || '') || (b.updatedAt || 0) - (a.updatedAt || 0));
+  const memoShelf = memos.length ? `<h2 class="sec" style="margin-top:0">Mes souvenirs <small>${memos.length}</small></h2>${shelf(memos.slice(0, 40).map(L => `<div class="memo-c" data-open="${h(L.key)}"><div class="mc-art" data-ph="${L.hasPhoto ? h(L.key) : ''}">${art(L)}${L.mood ? `<span class="mc-mood">${moodOf(L.mood)?.[1] || ''}</span>` : ''}</div><div class="t">${h(titleOf(L))}</div><div class="m">${L.endDate ? frDate(L.endDate) : ''}</div></div>`))}` : '';
+  box.innerHTML = memoShelf + (ev.length ? groups.map(g => `<div class="jday"><div class="jd-h">${dayLbl(g.at)}<span>${g.list.length}</span></div><div class="panel journal">${g.list.map(e => {
       const L = lib.get(e.key);
       return `<div class="ev s-${e.type === 'status' || e.type === 'add' ? e.value : 'current'}" ${L ? `data-open="${h(e.key)}"` : ''}>
       <span class="evi t-${e.type}">${EVI[e.type] || ICON.info}</span>
       ${L ? `<span class="evc">${art(L)}</span>` : ''}
-      <span class="evx"><b>${h(L ? titleOf(L) : e.title)}</b><span class="muted">${h(txt(e))}</span></span><span class="when">${new Date(e.at).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span></div>`; }).join('')}</div></div>`).join('')
-    : `<div class="empty"><div class="big">記</div>Ton activité apparaîtra ici.</div>`;
+      <span class="evx"><b>${h(L ? titleOf(L) : e.title)}</b><span class="muted">${h(txt(e))}${e.type === 'status' && e.value === 'completed' && L?.mood ? ' · ' + moodOf(L.mood)?.[1] : ''}</span></span><span class="when">${new Date(e.at).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}</span></div>`; }).join('')}</div></div>`).join('')
+    : `<div class="empty"><div class="big">記</div>Ton activité apparaîtra ici.</div>`);
+  box.querySelectorAll('[data-ph]:not([data-ph=""])').forEach(async el => { const u = await photoUrl(el.dataset.ph); if (u) { const i = new Image(); i.src = u; i.alt = ''; i.className = 'mc-ph'; el.appendChild(i); } });
 }
 
 async function pSettings(box) {
@@ -1142,7 +1157,7 @@ async function pSettings(box) {
       <p class="tiny muted" style="margin:8px 0 0">MyAnimeList : Profil → Export, puis choisis le fichier .xml. Seules les œuvres japonaises sont importées.</p>
       <div id="imp-st" class="small" style="margin-top:6px"></div>
       <div class="lbl">Sauvegarder</div>
-      <div class="row"><button class="btn sm shu" id="exp">Exporter (.json)</button><button class="btn sm ghost" id="csv">Tableur (.csv)</button></div>
+      <div class="row"><button class="btn sm shu" id="exp">Exporter (.json)</button><button class="btn sm ghost" id="csv">Tableur (.csv)</button><button class="btn sm ghost" id="al-exp">Vers AniList</button></div>
       <p class="tiny muted" style="margin:8px 0 0">${lib.size} œuvres · dernière sauvegarde : ${lastBackup ? new Date(+lastBackup).toLocaleDateString('fr') : 'jamais'}</p></div>
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.book}</span>Catalogue hors ligne</h3>
       <p class="small muted">Déjà intégrés : <b style="color:var(--text)">30 700 animes et films</b>. Ajoute les catalogues AniList complets pour tout chercher sans réseau.</p>
@@ -1166,7 +1181,7 @@ async function pSettings(box) {
   bindSync(box);
   bindRemind(box);
   $('#cov-go')?.addEventListener('click', () => downloadCovers(box));
-  $('#exp').onclick = exportJSON; $('#csv').onclick = exportCSV;
+  $('#exp').onclick = exportJSON; $('#csv').onclick = exportCSV; $('#al-exp').onclick = openExportAL;
   $('#imp').onclick = () => $('#imp-f').click(); $('#imp-f').onchange = ev => ev.target.files[0] && importJSON(ev.target.files[0]);
   $('#al-go').onclick = () => importAniList($('#al-user').value.trim(), $('#imp-st'));
   $('#mal-go').onclick = () => $('#mal-f').click(); $('#mal-f').onchange = ev => ev.target.files[0] && importMAL(ev.target.files[0], $('#imp-st'));
@@ -1534,6 +1549,7 @@ async function openFranchise(m) {
 // ================= Collection papier =================
 async function pCollection(box) {
   const mangas = [...lib.values()].filter(e => e.kind === 'manga');
+  const al = await volAlerts();
   const coll = mangas.filter(e => (e.owned || 0) > 0 || (e.labels || []).includes('Collection') || (e.labels || []).includes('À acheter'));
   const owned = coll.reduce((s, e) => s + (e.owned || 0), 0);
   const missing = e => e.volumes ? Math.max(0, e.volumes - (e.owned || 0)) : 0;
@@ -1547,11 +1563,13 @@ async function pCollection(box) {
     const txt = e.volumes ? (m ? `${e.owned || 0}/${e.volumes} tomes · il manque ${m === 1 ? 'le tome ' + e.volumes : `les tomes ${(e.owned || 0) + 1} à ${e.volumes}`}` : `${e.volumes} tomes · collection complète ✓`)
       : `${e.owned || 0} tome${(e.owned || 0) > 1 ? 's' : ''}${e.airing === 'RELEASING' ? ' · série en cours au Japon' : ''}`;
     return `<div class="li" data-open="${h(e.key)}"><div class="art">${art(e)}</div><div class="info"><div class="t">${h(titleOf(e))}</div>
-      <div class="m">${h(txt)}</div>${e.volumes ? `<div class="pbar"><i style="width:${pct}%;${m ? '' : 'background:var(--matcha)'}"></i></div>` : ''}</div>
+      <div class="m">${h(txt)}</div>${al[e.key]?.n && al[e.key].n === (e.owned || 0) + 1 ? `<div class="m vol-m">${h(volTxt(al[e.key]))}</div>` : ''}${e.volumes ? `<div class="pbar"><i style="width:${pct}%;${m ? '' : 'background:var(--matcha)'}"></i></div>` : ''}</div>
       <button class="iconbtn shu" data-vol="${h(e.key)}" aria-label="J'ai acheté le tome suivant">+1</button></div>`;
   };
   const scanBtn = `<button class="fr-btn" id="c-scan"><span class="pi">${ICON.scan}</span><span class="grow"><b>Scanner un tome</b><span class="tiny muted">Vise le code-barres au dos : le tome s'ajoute à ta collection</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>`;
-  box.innerHTML = coll.length ? `${scanBtn}
+  const lastV = Number(localStorage.getItem('volCheck') || 0);
+  const volBtn = `<div class="row vol-chk"><span class="tiny muted grow">Nouveaux tomes : ${lastV ? 'vérifié le ' + new Date(lastV).toLocaleDateString('fr', { day: 'numeric', month: 'short' }) : 'jamais vérifié'} (Google Books, éditions françaises)</span><button class="btn sm ghost" id="c-vchk">${ICON.bell} Vérifier</button></div>`;
+  box.innerHTML = coll.length ? `${scanBtn}${volBtn}
     <div class="kpis"><div class="kpi shu"><b>${owned.toLocaleString('fr')}</b><span>tomes possédés</span></div><div class="kpi"><b>${coll.length}</b><span>séries</span></div>
       <div class="kpi"><b>${complete.length}</b><span>complètes</span></div><div class="kpi"><b>${miss}</b><span>tomes manquants</span></div></div>
     ${shop.length ? `<div class="panel" style="margin-top:14px"><h3 class="ph3"><span class="pi">${ICON.tag}</span>Liste de courses<span class="grow"></span><button class="btn sm ghost" id="c-copy">Copier</button></h3>
@@ -1561,6 +1579,12 @@ async function pCollection(box) {
     <p class="tiny muted" style="margin-top:18px">Sur la fiche d'un manga, touche les tomes que tu possèdes. Le « +1 » ajoute le tome suivant.</p>`
     : `<div class="empty"><div class="big">蔵</div>Ta collection papier apparaîtra ici.<br>Sur la fiche d'un manga de ta liste, indique les <b>tomes possédés</b>.<br><br><div class="row" style="justify-content:center"><button class="btn shu" id="c-scan">${ICON.scan} Scanner un tome</button><a class="btn" href="#/library">Ouvrir ma liste</a></div></div>`;
   box.querySelector('#c-scan')?.addEventListener('click', openScanner);
+  box.querySelector('#c-vchk')?.addEventListener('click', async ev => {
+    if (!navigator.onLine) return toast('Hors ligne');
+    ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Recherche…';
+    const n = await checkNewVolumes(true).catch(() => 0);
+    toast(n ? `${n} nouveau${n > 1 ? 'x' : ''} tome${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}` : 'Rien de nouveau pour l\'instant'); pCollection(box);
+  });
   box.querySelector('#c-copy')?.addEventListener('click', async () => {
     const txt = shop.map(({ e, n }) => `- ${titleOf(e)} : tome ${n}`).join('\n');
     try { await navigator.clipboard.writeText(txt); toast('Liste copiée'); } catch { toast('Copie impossible'); }
@@ -1962,6 +1986,7 @@ async function handleIsbn(isbn) {
       const before = L.owned || 0;
       L.owned = Math.max(before, n || before + 1); if (L.volumes && L.owned > L.volumes) L.volumes = L.owned;
       if (!L.labels?.includes('Collection')) L.labels = [...(L.labels || []), 'Collection'];
+      const ser = el.querySelector('#sc-s').value.trim(); if (ser) L.bookSeries = ser;
       await save(L, { quiet: true });
       toast(L.owned > before ? `${titleOf(L)} · ${n && n > before + 1 ? `tomes 1 à ${L.owned}` : `tome ${L.owned}`} dans ta collection` : `Tu avais déjà le tome ${n}`);
       openScanner();
@@ -2295,11 +2320,270 @@ function advancedPanels(a) {
         <div><div class="lbl" style="margin-top:8px">Tu as moins aimé</div>${a.sev.filter(x => x.d < 0).map(x => `<a class="vs-i" href="#/m/${enc(x.e.key)}"><span class="ell">${h(titleOf(x.e))}</span><b style="color:var(--danger)">${sign(x.d)}</b></a>`).join('') || '<p class="tiny muted">—</p>'}</div></div></div>` : ''}`;
 }
 
+// ================= v3.5 : mode soirée =================
+let wakeLock = null;
+async function vSoir() {
+  const all = [...lib.values()];
+  const aired = e => airedOf(e);
+  const cur = all.filter(e => e.status === 'current' && e.kind !== 'film')
+    .sort((a, b) => ((aired(b) > (b.progress || 0)) - (aired(a) > (a.progress || 0))) || (b.updatedAt || 0) - (a.updatedAt || 0));
+  const card = e => {
+    const avail = e.kind === 'anime' && aired(e) > (e.progress || 0);
+    const done = e.total && (e.progress || 0) >= e.total;
+    const pct = e.total ? Math.min(100, 100 * (e.progress || 0) / e.total) : 0;
+    return `<div class="sr-c" data-k="${h(e.key)}"><div class="sr-art" data-open="${h(e.key)}">${art(e, true)}</div>
+      <div class="sr-i"><b class="sr-t">${h(titleOf(e))}</b>
+        <span class="sr-p"><b>${e.progress || 0}</b>${e.total ? ' / ' + e.total : ''} ${short(e.kind)}</span>
+        ${e.total ? `<span class="pbar"><i style="width:${pct}%"></i></span>` : ''}
+        <span class="tiny muted">${avail ? `Ép. ${(e.progress || 0) + 1} disponible` : e.nextEp ? 'Ép. ' + e.nextEp.ep + ' ' + countdown(e.nextEp.at) : timeLeft(e) ? 'Encore ' + timeLeft(e) : ''}</span></div>
+      <button class="sr-plus" data-plus="${h(e.key)}" ${done ? 'disabled' : ''} aria-label="${e.kind === 'manga' ? 'Chapitre lu' : 'Épisode vu'}">+1</button></div>`;
+  };
+  $main.innerHTML = `<div class="soir">
+    <div class="sr-h"><span class="sr-moon">${ICON.moon}</span><div class="grow"><div class="sub">Mode soirée</div><h1>Ce soir</h1></div>
+      <a class="iconbtn" href="#/home" aria-label="Quitter le mode soirée">${ICON.x2}</a></div>
+    ${cur.length ? `<div class="sr-list">${cur.slice(0, 30).map(card).join('')}</div>`
+      : `<div class="empty"><div class="big">夜</div>Rien en cours pour l'instant.<br><br><button class="btn shu" id="sr-pick">${ICON.dice} Que regarder ?</button></div>`}
+    ${cur.length ? `<button class="btn ghost sr-pk" id="sr-pick">${ICON.dice} Autre chose ? Que regarder</button>` : ''}
+  </div>`;
+  $main.querySelector('#sr-pick')?.addEventListener('click', openPicker);
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {}
+}
+addEventListener('hashchange', () => { if (routeParts()[0] !== 'soir' && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } });
+
+// ================= v3.5 : thème saisonnier =================
+const KISETSU = { haru: ['Printemps', 'sakura', '春'], natsu: ['Été', 'ai', '夏'], aki: ['Automne', 'kin', '秋'], fuyu: ['Hiver', 'yuki', '冬'] };
+function kisetsuNow(d = new Date()) { const m = d.getMonth(); return m >= 2 && m <= 4 ? 'haru' : m >= 5 && m <= 7 ? 'natsu' : m >= 8 && m <= 10 ? 'aki' : 'fuyu'; }
+function seasonDeco() {
+  if (P.accent !== 'kisetsu' || matchMedia('(prefers-reduced-motion: reduce)').matches) return '';
+  const k = kisetsuNow();
+  return `<div class="kdeco k-${k}" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 11 + 4) % 100}%;--d:${7 + (i * 7) % 6}s;--w:${-(i * 1.3).toFixed(1)}s"></i>`).join('')}</div>`;
+}
+
+// ================= v3.5 : souvenirs (humeur + photo) =================
+const MOODS = [['wow', '🤩', 'Génial'], ['bien', '😊', 'Bien'], ['emu', '😭', 'Ému'], ['choc', '🤯', 'Retourné'], ['bof', '😐', 'Bof']];
+const moodOf = id => MOODS.find(m => m[0] === id);
+const photoUrls = new Map();
+async function photoUrl(key) {
+  if (photoUrls.has(key)) return photoUrls.get(key);
+  const b = await db.get('kv', 'photo:' + key).catch(() => null);
+  const u = b ? URL.createObjectURL(b) : ''; photoUrls.set(key, u); return u;
+}
+async function setPhoto(L, file) {
+  if (!file) return;
+  const b = await shrinkImage(file);
+  await db.put('kv', b, 'photo:' + L.key);
+  const old = photoUrls.get(L.key); if (old) URL.revokeObjectURL(old); photoUrls.delete(L.key);
+  L.hasPhoto = true; await save(L, { quiet: true });
+}
+async function delPhoto(L) { await db.del('kv', 'photo:' + L.key).catch(() => {}); photoUrls.delete(L.key); L.hasPhoto = false; await save(L, { quiet: true }); }
+function memoHtml(L) {
+  return `<div class="memo"><div class="lbl">Mon souvenir <span class="muted">humeur et photo</span></div>
+    <div class="moods" role="group" aria-label="Humeur">${MOODS.map(([k, em, l]) => `<button data-mood="${k}" class="${L.mood === k ? 'on' : ''}" aria-pressed="${L.mood === k}"><span>${em}</span>${l}</button>`).join('')}</div>
+    <div class="memo-ph"><span class="ph-thumb" ${L.hasPhoto ? '' : 'hidden'}><img alt="Photo souvenir"><button class="iconbtn" data-ph-del aria-label="Retirer la photo">${ICON.x2}</button></span>
+      <label class="btn sm ghost"><input type="file" accept="image/*" hidden data-ph-in>${ICON.camera}${L.hasPhoto ? 'Changer la photo' : 'Ajouter une photo'}</label></div></div>`;
+}
+function bindMemo(root, L, after) {
+  const box = root.querySelector('.memo'); if (!box) return;
+  if (L.hasPhoto) photoUrl(L.key).then(u => { const i = box.querySelector('.ph-thumb img'); if (i && u) i.src = u; });
+  box.querySelector('.moods').onclick = async ev => {
+    const b = ev.target.closest('[data-mood]'); if (!b) return;
+    L.mood = L.mood === b.dataset.mood ? '' : b.dataset.mood;
+    if (L.mood) log(L, 'mood', L.mood);
+    box.querySelectorAll('[data-mood]').forEach(x => { x.classList.toggle('on', x.dataset.mood === L.mood); x.setAttribute('aria-pressed', x.dataset.mood === L.mood); });
+    await save(L, { quiet: true }); after?.();
+  };
+  box.querySelector('[data-ph-in]').onchange = async ev => {
+    await setPhoto(L, ev.target.files?.[0]); toast('Photo ajoutée');
+    const u = await photoUrl(L.key); const t = box.querySelector('.ph-thumb'); t.hidden = false; t.querySelector('img').src = u;
+    box.querySelector('label.btn').lastChild.textContent = 'Changer la photo'; after?.();
+  };
+  box.querySelector('[data-ph-del]').onclick = async () => { await delPhoto(L); box.querySelector('.ph-thumb').hidden = true; box.querySelector('label.btn').lastChild.textContent = 'Ajouter une photo'; toast('Photo retirée'); after?.(); };
+}
+
+// ================= v3.5 : alertes nouveaux tomes =================
+async function volAlerts() { return (await db.get('kv', 'vol-alerts').catch(() => null)) || {}; }
+async function checkNewVolumes(force) {
+  if (!navigator.onLine) return;
+  const last = Number(localStorage.getItem('volCheck') || 0);
+  if (!force && Date.now() - last < 2 * 864e5) return;
+  localStorage.setItem('volCheck', Date.now());
+  const al = await volAlerts();
+  const series = [...lib.values()].filter(e => e.kind === 'manga' && (e.owned || 0) > 0 && !['dropped'].includes(e.status) && !(e.volumes && e.owned >= e.volumes && e.airing === 'FINISHED'))
+    .sort((a, b) => (al[a.key]?.at || 0) - (al[b.key]?.at || 0)).slice(0, force ? 25 : 10);
+  let fresh = [];
+  for (const e of series) {
+    const n = (e.owned || 0) + 1;
+    const names = [...new Set([e.bookSeries, e.titleEn, e.title].filter(Boolean))];
+    let hit = null;
+    for (const name of names) {
+      try { hit = await S.findVolume(name, n, parseVolume); } catch {}
+      if (hit) break;
+    }
+    const prev = al[e.key];
+    if (hit) {
+      if (!prev || prev.n !== n) fresh.push({ e, ...hit, n });
+      al[e.key] = { n, date: hit.date || '', title: hit.title, at: Date.now(), seen: prev?.n === n ? prev.seen : false };
+    } else al[e.key] = { n: 0, at: Date.now() };
+  }
+  await db.put('kv', al, 'vol-alerts');
+  const today0 = today();
+  if (fresh.length && notifOK()) fresh.slice(0, 3).forEach(f => notify(`Tome ${f.n} de ${titleOf(f.e)}`, f.date && f.date > today0 ? `Sortie prévue le ${frDate(f.date)}` : 'Il est sorti, ajoute-le à ta liste de courses', '#/m/' + enc(f.e.key), 'vol-' + f.e.key));
+  if (fresh.length && routeParts()[0] === 'home') refresh();
+  return fresh.length;
+}
+const frDate = d => d.length === 4 ? d : new Date((d.length === 7 ? d + '-01' : d) + 'T12:00').toLocaleDateString('fr', d.length === 7 ? { month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' });
+async function volShelf() {
+  const al = await volAlerts();
+  const rows = Object.entries(al).map(([k, a]) => ({ e: lib.get(k), ...a })).filter(r => r.e && r.n && r.n === (r.e.owned || 0) + 1 && !r.seen);
+  return rows;
+}
+function volTxt(r) { return r.date && r.date > today() ? `Tome ${r.n} · sort le ${frDate(r.date)}` : `Tome ${r.n} disponible${r.date ? ' · ' + frDate(r.date) : ''}`; }
+async function homeVolumes() {
+  const box = document.getElementById('h-vol'); if (!box) return;
+  const rows = await volShelf(); if (!rows.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h2 class="sec">Nouveaux tomes <small>pour ta collection</small><a class="more" href="#/profile/collection">Collection</a></h2>
+    <div class="vol-list">${rows.slice(0, 6).map(r => `<div class="li" data-open="${h(r.e.key)}"><div class="art">${art(r.e)}</div><div class="info"><div class="t">${h(titleOf(r.e))}</div><div class="m vol-m">${h(volTxt(r))}</div></div>
+      <button class="iconbtn shu" data-vbuy="${h(r.e.key)}" aria-label="Je l'ai acheté" title="Je l'ai acheté">${ICON.check}</button><button class="iconbtn" data-vx="${h(r.e.key)}" aria-label="Masquer" title="Masquer">${ICON.x2}</button></div>`).join('')}</div>`;
+  box.onclick = async ev => {
+    const b = ev.target.closest('[data-vbuy],[data-vx]'); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const al = await volAlerts(); const k = b.dataset.vbuy || b.dataset.vx; const e = lib.get(k);
+    if (b.dataset.vbuy && e) { e.owned = (e.owned || 0) + 1; if (e.volumes && e.owned > e.volumes) e.volumes = e.owned; await save(e, { quiet: true }); toast(`${titleOf(e)} · tome ${e.owned} ajouté`); al[k] = { n: 0, at: 0 }; }
+    else if (al[k]) al[k].seen = true;
+    await db.put('kv', al, 'vol-alerts'); homeVolumes();
+  };
+}
+
+// ================= v3.5 : export pour AniList / MyAnimeList =================
+function exportMAL() {
+  const x = s => `<![CDATA[${String(s ?? '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+  const d = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : '0000-00-00';
+  const items = [...lib.values()];
+  const ST = { anime: { current: 'Watching', planning: 'Plan to Watch', completed: 'Completed', paused: 'On-Hold', dropped: 'Dropped' }, manga: { current: 'Reading', planning: 'Plan to Read', completed: 'Completed', paused: 'On-Hold', dropped: 'Dropped' } };
+  const an = items.filter(e => e.kind !== 'manga' && e.malId), mg = items.filter(e => e.kind === 'manga' && e.malId);
+  const skipped = items.length - an.length - mg.length;
+  const anime = an.map(e => `<anime><series_animedb_id>${e.malId}</series_animedb_id><series_title>${x(e.title)}</series_title><my_watched_episodes>${e.progress || 0}</my_watched_episodes><my_start_date>${d(e.startDate)}</my_start_date><my_finish_date>${d(e.endDate)}</my_finish_date><my_score>${e.rating || 0}</my_score><my_status>${ST.anime[e.status] || 'Plan to Watch'}</my_status><my_times_watched>${e.rewatch || 0}</my_times_watched><my_comments>${x(e.notes)}</my_comments><update_on_import>1</update_on_import></anime>`).join('\n');
+  const manga = mg.map(e => `<manga><manga_mangadb_id>${e.malId}</manga_mangadb_id><manga_title>${x(e.title)}</manga_title><my_read_volumes>${e.volProgress || 0}</my_read_volumes><my_read_chapters>${e.progress || 0}</my_read_chapters><my_start_date>${d(e.startDate)}</my_start_date><my_finish_date>${d(e.endDate)}</my_finish_date><my_score>${e.rating || 0}</my_score><my_status>${ST.manga[e.status] || 'Plan to Read'}</my_status><my_times_read>${e.rewatch || 0}</my_times_read><my_comments>${x(e.notes)}</my_comments><update_on_import>1</update_on_import></manga>`).join('\n');
+  const doc = (type, body) => `<?xml version="1.0" encoding="UTF-8" ?>\n<myanimelist>\n<myinfo><user_export_type>${type}</user_export_type></myinfo>\n${body}\n</myanimelist>\n`;
+  if (an.length) download(`mangatheque-anime-${today()}.xml`, doc(1, anime), 'application/xml');
+  if (mg.length) setTimeout(() => download(`mangatheque-manga-${today()}.xml`, doc(2, manga), 'application/xml'), 400);
+  return { anime: an.length, manga: mg.length, skipped };
+}
+function openExportAL() {
+  const items = [...lib.values()];
+  const ok = items.filter(e => e.malId).length;
+  $modal.innerHTML = `<div class="mh"><h3>Envoyer ma liste sur AniList</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+    <div class="mb"><ol class="steps">
+      <li><b>Télécharge tes fichiers</b> : un pour les animes et films, un pour les mangas (format MyAnimeList, accepté par AniList).<br><button class="btn sm shu" id="al-x" style="margin-top:8px">${ICON.dl} Télécharger (${ok} titre${ok > 1 ? 's' : ''})</button></li>
+      <li><b>Ouvre l'import d'AniList</b>, connecté à ton compte.<br><a class="btn sm ghost" href="https://anilist.co/settings/import" target="_blank" rel="noopener" style="margin-top:8px">anilist.co/settings/import ${ICON.ext}</a></li>
+      <li>Dans « Import MyAnimeList », choisis le fichier anime, puis le fichier manga. Coche « Overwrite » pour remplacer ce qui existe déjà.</li></ol>
+      <p class="tiny muted" id="al-note">${items.length - ok ? `${items.length - ok} titre${items.length - ok > 1 ? 's' : ''} sans identifiant MyAnimeList ne pourra pas être envoyé.` : 'Tous tes titres sont compatibles.'} Marche aussi pour MyAnimeList (Profil → Import).</p></div>`;
+  openModal();
+  $modal.querySelector('#al-x').onclick = () => { const r = exportMAL(); toast(`${r.anime} anime${r.anime > 1 ? 's' : ''} et ${r.manga} manga${r.manga > 1 ? 's' : ''} exportés`); };
+}
+
+// ================= v3.5 : quiz =================
+let QZ = null;
+async function quizPool(mode) {
+  const lp = [...lib.values()];
+  let pool = lp;
+  if (mode === 'all') { const media = (await db.all('media').catch(() => [])).filter(m => !lib.has(m.key)); pool = [...lp, ...media]; }
+  return pool.filter(m => (m.cover || m.coverSm) && m.title && m.kind);
+}
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function makeQuestion(pool, used) {
+  const cands = shuffle(pool.filter(m => !used.has(m.key)));
+  for (const m of cands) {
+    const types = ['cover', 'cover'];
+    if (m.year) types.push('year');
+    if (m.kind !== 'manga' && m.studios?.length) types.push('studio');
+    if (m.synopsis && m.synopsis.length > 120) types.push('syn');
+    const t = types[Math.floor(Math.random() * types.length)];
+    const others = shuffle(pool.filter(o => o.key !== m.key && titleOf(o) !== titleOf(m)));
+    if (t === 'cover' || t === 'syn') {
+      if (others.length < 3) continue;
+      const opts = shuffle([m, ...others.slice(0, 3)]).map(o => titleOf(o));
+      let syn = '';
+      if (t === 'syn') {
+        syn = m.synopsis.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        const words = [m.title, m.titleEn, ...(m.altTitles || [])].filter(Boolean).flatMap(x => x.split(/[\s:!?.,-]+/)).filter(w => w.length > 3);
+        words.forEach(w => { syn = syn.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '▇▇▇'); });
+        syn = syn.slice(0, 230).replace(/\s\S*$/, '') + '…';
+      }
+      return { m, t, q: t === 'cover' ? 'Quel est ce titre ?' : 'De quelle œuvre parle ce résumé ?', syn, opts, ans: titleOf(m) };
+    }
+    if (t === 'year') {
+      const set = new Set([m.year]); const d = [-3, -2, -1, 1, 2, 3, 4, -4];
+      shuffle(d).forEach(x => { if (set.size < 4 && m.year + x <= new Date().getFullYear() + 1) set.add(m.year + x); });
+      return { m, t, q: `En quelle année est sorti « ${titleOf(m)} » ?`, opts: shuffle([...set]).map(String), ans: String(m.year) };
+    }
+    if (t === 'studio') {
+      const st = m.studios[0]; const os = [...new Set(pool.flatMap(o => o.studios || []).filter(s => s && !m.studios.includes(s)))];
+      if (os.length < 3) continue;
+      return { m, t, q: `Quel studio a animé « ${titleOf(m)} » ?`, opts: shuffle([st, ...shuffle(os).slice(0, 3)]), ans: st };
+    }
+  }
+  return null;
+}
+async function vQuiz() {
+  const pl = await quizPool('mine'), pa = await quizPool('all');
+  const best = JSON.parse(localStorage.getItem('quizBest') || '{}');
+  $main.innerHTML = `${top('Quiz', 'Teste ta mémoire', `<a class="iconbtn" href="#/profile" aria-label="Fermer">${ICON.x2}</a>`)}
+    <div class="quiz" id="qz">${QZ && !QZ.over ? '' : `<div class="qz-start"><div class="hanko qz-h">問</div><p class="muted">10 questions : couvertures floutées, résumés masqués, années, studios.</p>
+      <div class="qz-modes">
+        <button class="fr-btn" data-qm="mine" ${pl.length < 6 ? 'disabled' : ''}><span class="pi">${ICON.list}</span><span class="grow"><b>Ma liste</b><span class="tiny muted">${pl.length < 6 ? 'Il faut au moins 6 titres dans ta liste' : `${pl.length} titres${best.mine != null ? ' · record ' + best.mine + '/10' : ''}`}</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>
+        <button class="fr-btn" data-qm="all" ${pa.length < 6 ? 'disabled' : ''}><span class="pi">${ICON.grid}</span><span class="grow"><b>Tout ce que j'ai consulté</b><span class="tiny muted">${pa.length} titres${best.all != null ? ' · record ' + best.all + '/10' : ''}</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>
+      </div></div>`}</div>`;
+  const box = $main.querySelector('#qz');
+  box.onclick = async ev => {
+    const b = ev.target.closest('[data-qm]'); if (!b) return;
+    QZ = { mode: b.dataset.qm, pool: b.dataset.qm === 'mine' ? pl : pa, i: 0, score: 0, used: new Set(), over: false };
+    quizStep(box);
+  };
+  if (QZ && !QZ.over) quizStep(box, true);
+}
+function quizStep(box, redraw) {
+  if (!redraw || !QZ.cur) {
+    if (QZ.i >= 10) return quizEnd(box);
+    QZ.cur = makeQuestion(QZ.pool, QZ.used) || (QZ.used.clear(), makeQuestion(QZ.pool, QZ.used)); QZ.answered = null;
+    if (!QZ.cur) return quizEnd(box);
+    QZ.used.add(QZ.cur.m.key);
+  }
+  const c = QZ.cur;
+  const showArt = c.t !== 'syn' || QZ.answered;
+  box.innerHTML = `<div class="qz-top"><span class="qz-n">Question ${QZ.i + 1}/10</span><span class="qz-s">${ICON.star} ${QZ.score}</span></div>
+    <div class="qz-bar"><i style="width:${QZ.i * 10}%"></i></div>
+    <div class="qz-card">${showArt ? `<div class="qz-art ${c.t === 'cover' && !QZ.answered ? 'blur' : ''}">${art(c.m, true)}</div>` : ''}
+      <div class="qz-q"><h2>${h(c.q)}</h2>${c.syn ? `<p class="qz-syn">${h(c.syn)}</p>` : ''}
+      <div class="qz-opts">${c.opts.map(o => `<button data-o="${h(o)}" class="${QZ.answered ? (o === c.ans ? 'ok' : o === QZ.answered ? 'ko' : 'dim') : ''}" ${QZ.answered ? 'disabled' : ''}>${h(o)}</button>`).join('')}</div>
+      ${QZ.answered ? `<div class="qz-after"><span>${QZ.answered === c.ans ? '✓ Bien joué !' : `✗ C'était « ${h(c.ans)} »`}</span><button class="btn shu" id="qz-next">${QZ.i >= 9 ? 'Voir mon score' : 'Suivante'}</button></div>` : ''}</div></div>`;
+  box.querySelector('.qz-opts').onclick = ev => {
+    const b = ev.target.closest('[data-o]'); if (!b || QZ.answered) return;
+    QZ.answered = b.dataset.o; if (QZ.answered === c.ans) QZ.score++;
+    navigator.vibrate?.(QZ.answered === c.ans ? 15 : [30, 40, 30]);
+    quizStep(box, true);
+  };
+  box.querySelector('#qz-next')?.addEventListener('click', () => { QZ.i++; QZ.cur = null; quizStep(box); scrollTo(0, 0); });
+}
+function quizEnd(box) {
+  QZ.over = true;
+  const best = JSON.parse(localStorage.getItem('quizBest') || '{}');
+  const rec = best[QZ.mode] == null || QZ.score > best[QZ.mode];
+  if (rec) { best[QZ.mode] = QZ.score; localStorage.setItem('quizBest', JSON.stringify(best)); }
+  const n = Math.max(1, QZ.i);
+  const msg = QZ.score >= 9 ? 'Otaku légendaire !' : QZ.score >= 7 ? 'Très fort !' : QZ.score >= 4 ? 'Pas mal du tout' : 'Il est temps de faire un marathon';
+  box.innerHTML = `<div class="qz-end"><div class="qz-big">${QZ.score}<small>/${n}</small></div><h2>${msg}</h2>${rec ? '<p class="qz-rec">Nouveau record !</p>' : `<p class="muted">Record : ${best[QZ.mode]}/10</p>`}
+    <div class="row" style="justify-content:center;margin-top:16px"><button class="btn shu" id="qz-again">Rejouer</button><a class="btn" href="#/profile">Terminer</a></div></div>`;
+  box.querySelector('#qz-again').onclick = () => { QZ = { mode: QZ.mode, pool: QZ.pool, i: 0, score: 0, used: new Set(), over: false }; quizStep(box); };
+}
+
 // ================= Thème, installation, hors ligne =================
-const ACCENTS = { shu: ['Shu', '#ff3d2e'], sakura: ['Sakura', '#ff5c93'], ai: ['Ai', '#6d7bff'], matcha: ['Matcha', '#2fbf7a'], kin: ['Kin', '#e9a23b'], fuji: ['Fuji', '#a66bff'] };
+const ACCENTS = { shu: ['Shu', '#ff3d2e'], sakura: ['Sakura', '#ff5c93'], ai: ['Ai', '#6d7bff'], matcha: ['Matcha', '#2fbf7a'], kin: ['Kin', '#e9a23b'], fuji: ['Fuji', '#a66bff'], kisetsu: ['Saison', 'conic-gradient(#ff4f8b 0 25%,#5b6cff 0 50%,#e9a23b 0 75%,#4aa8e0 0)'] };
 function applyTheme() {
   if (P.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = P.theme;
-  if (!P.accent || P.accent === 'shu') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = P.accent;
+  const acc = P.accent === 'kisetsu' ? KISETSU[kisetsuNow()][1] : P.accent;
+  if (!acc || acc === 'shu') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = acc;
+  if (P.accent === 'kisetsu') document.documentElement.dataset.kisetsu = kisetsuNow(); else delete document.documentElement.dataset.kisetsu;
   const dark = P.theme === 'dark' || (P.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.querySelector('meta[name=theme-color]').content = dark ? '#0b0b0e' : '#f4efe5';
 }
@@ -2322,6 +2606,7 @@ setTimeout(() => S.loadAnimeCatalog().catch(() => {}), 2500);
 if (Sync.getGist()) setTimeout(() => syncNow(), 1800);
 setTimeout(checkNewEpisodes, 4000);
 setTimeout(checkBadges, 5000);
+setTimeout(() => checkNewVolumes().catch(() => {}), 12000);
 setInterval(() => { if (notifOK() && document.visibilityState === 'visible') refreshAiring(Date.now() - Number(localStorage.getItem('airingAt') || 0) > 30 * 60e3); }, 10 * 60e3);
 // Couvertures manquantes de la bibliothèque : enregistrées en arrière-plan pour l'affichage hors ligne
 setTimeout(() => { if (navigator.onLine) missingCovers().slice(0, 60).forEach(storeCover); }, 6000);

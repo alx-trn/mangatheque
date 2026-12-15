@@ -488,3 +488,22 @@ export async function resetCatalog(type) {
   await db.del('kv', 'cat-' + type);
   if (type === 'MANGA') cat.manga = null; else cat.dlAnime = null;
 }
+
+// Tome suivant d'une série (éditions françaises, Google Books)
+export async function findVolume(name, n, parse) {
+  const q = encodeURIComponent(`intitle:"${name}" ${n}`);
+  const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&langRestrict=fr&printType=books&maxResults=20`);
+  if (!r.ok) return null;
+  const j = await r.json();
+  const nn = norm(name);
+  for (const it of j.items || []) {
+    const v = it.volumeInfo || {};
+    const t = [v.title, v.subtitle].filter(Boolean).join(' - ');
+    const p = parse(t);
+    if (p.vol !== n) continue;
+    const s = norm(p.series);
+    if (!s || !(s.includes(nn) || nn.includes(s))) continue;
+    return { title: t, date: v.publishedDate || '' };
+  }
+  return null;
+}
