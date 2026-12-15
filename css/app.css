@@ -804,3 +804,20 @@ a.stu:hover{color:var(--shu)}
 .synopsis.spoil{filter:blur(7px);user-select:none;pointer-events:none}
 .rel-hide{display:none}
 @media (max-width:520px){.badges{grid-template-columns:repeat(3,1fr);gap:8px}.bdg{padding:10px 5px}.bdg .bi{font-size:24px}.bdg b{font-size:12px}.bdg>.tiny:not(:last-child){display:none}}
+
+/* ===== v3.4.1 : allègement ===== */
+.rel-kind{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2.sec .more{min-height:32px}
+.wl-sum{margin-top:14px}
+.char .m.va{margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more-d{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}
+.more-d>summary{list-style:none;cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:12px 0 4px;font-weight:750;font-size:14px}
+.more-d>summary::-webkit-details-marker{display:none}
+.more-d>summary::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:auto;align-self:center;transition:transform .25s var(--ease)}
+.more-d[open]>summary::after{transform:rotate(-135deg)}
+.more-d>summary .muted{font-weight:600;font-size:12px}
+.danger-z{display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.badges .bdg:not(.top){display:none}
+.badges.all .bdg{display:flex}
+.tlink{color:var(--shu);font-weight:750;display:inline-flex;align-items:center;min-height:32px}
+.hbar a.hb-l{color:inherit;display:inline-flex;align-items:center;min-height:30px}

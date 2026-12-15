@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.4.0';
+const VERSION = '3.4.1';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -347,22 +347,16 @@ async function vHome() {
       : `<div class="empty-hero"><span class="hanko" style="margin:0 auto">始</span><h3>${lib.size ? 'Rien en cours' : 'Commence ta collection'}</h3>
           <p class="muted">${lib.size ? 'Lance un titre de ta liste « À voir », ou trouve ta prochaine pépite.' : 'Ajoute les animes, mangas et films que tu as vus ou lus. Tout reste sur ton appareil, même hors ligne.'}</p>
           <div class="row" style="justify-content:center;margin-top:14px"><a class="btn shu" href="#/explore">${ICON.search} Explorer le catalogue</a>${lib.size ? '' : `<a class="btn" href="#/profile/settings">Importer ma liste</a>`}</div></div>`}
-    <div class="kpis" style="margin-top:14px">
-      <div class="kpi shu"><b>${current.length}</b><span>en cours</span></div>
-      <div class="kpi"><b>${doneYear}</b><span>terminés en ${year}</span></div>
-      <div class="kpi"><b>${eps.toLocaleString('fr')}</b><span>épisodes vus</span></div>
-      <div class="kpi"><b>${ch.toLocaleString('fr')}</b><span>chapitres lus</span></div>
-    </div>
     <div class="h-duo">${goalCard()}${lib.size ? `<button class="fr-btn pick-c" id="h-pick"><span class="pi">${ICON.dice}</span><span class="grow"><b>Que regarder ce soir ?</b><span class="tiny muted">Une idée tirée de ta liste, selon ton temps dispo</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>` : ''}</div>
     ${marathonShelf()}
     ${needBackup ? `<div class="notice" style="align-items:center">💾<div class="grow">${lastB ? 'Ta dernière sauvegarde date de plus d\'un mois.' : 'Tu n\'as encore jamais sauvegardé ta bibliothèque.'} Tes données ne sont que sur cet appareil.</div><button class="btn sm shu" id="h-bk">Sauvegarder</button><button class="btn sm ghost" id="h-bk-x" aria-label="Plus tard">Plus tard</button></div>` : ''}
     ${fresh.length ? `<h2 class="sec">Nouveaux épisodes <small>sortis au Japon</small></h2>${shelf(fresh.map(e => `<div class="poster" data-open="${h(e.key)}"><div class="art">${art(e)}<span class="tag s-completed"><span class="dot"></span>Ép. ${(e.progress || 0) + 1} dispo</span><button class="plus" data-plus="${h(e.key)}" aria-label="Épisode vu">+1</button></div><div class="t">${h(titleOf(e))}</div><div class="m">vu ${e.progress || 0}/${e.total || '?'}</div></div>`))}` : ''}
     ${current.length > heroes.length ? `<h2 class="sec">Aussi en cours <small>${current.length - heroes.length}</small><a class="more" href="#/library" data-st="current">Tout voir</a></h2>${shelf(current.slice(heroes.length, 40).map(e => poster(e)))}` : ''}
     ${upcoming.length ? `<h2 class="sec">Prochains épisodes <small>diffusion japonaise</small></h2>${shelf(upcoming.slice(0, 15).map(e => posterNext(e)))}` : ''}
-    ${planning.length ? `<h2 class="sec">Ta liste <small>${planning.length} à découvrir</small><button class="more" id="dice" style="background:none;border:0;display:flex;gap:6px;align-items:center">${ICON.dice} Que regarder ?</button></h2>${shelf(planning.slice(0, 20).map(e => poster(e)))}` : ''}
+    ${planning.length ? `<h2 class="sec">Ta liste <small>${planning.length} à découvrir</small><a class="more" href="#/library" data-plan>Tout voir</a></h2>${shelf(planning.slice(0, 20).map(e => poster(e)))}` : ''}
     <div id="h-reco"></div>
     <div id="h-online"></div>`;
-  $main.querySelector('#dice')?.addEventListener('click', openPicker);
+  $main.querySelector('[data-plan]')?.addEventListener('click', () => { P.libStatus = 'planning'; savePrefs(); });
   $main.querySelector('#h-pick')?.addEventListener('click', openPicker);
   $main.querySelector('#h-bk')?.addEventListener('click', () => { exportJSON(); setTimeout(vHome, 300); });
   $main.querySelector('#h-bk-x')?.addEventListener('click', () => { localStorage.setItem('backupSnooze', Date.now()); vHome(); });
@@ -482,7 +476,7 @@ function vLibrary() {
     : !list.length ? `<div class="empty"><div class="big">無</div>Rien ici avec ces filtres.</div>`
     : P.libView === 'list' ? `<div class="list">${list.map(listRow).join('')}</div>` : `<div class="posters">${list.map(e => poster(e)).join('')}</div>`;
   const focused = document.activeElement?.id === 'l-q';
-  $main.innerHTML = `${top('Bibliothèque', `${lib.size} œuvre${lib.size > 1 ? 's' : ''}`, `${lib.size ? `<button class="iconbtn ${libSel ? 'shu' : ''}" id="l-sel" aria-label="${libSel ? 'Terminer la sélection' : 'Sélectionner plusieurs'}" title="${libSel ? 'Terminer' : 'Sélectionner'}">${libSel ? ICON.x2 : ICON.check2}</button>` : ''}<a class="iconbtn" href="#/lists" aria-label="Mes listes" title="Mes listes et favoris">${ICON.layers}</a><button class="iconbtn" id="l-view" aria-label="Changer l'affichage">${P.libView === 'list' ? ICON.grid : ICON.list}</button><a class="iconbtn shu" href="#/explore" aria-label="Ajouter">${ICON.plus}</a>`)}
+  $main.innerHTML = `${top('Ma liste', `${lib.size} œuvre${lib.size > 1 ? 's' : ''}`, `${lib.size ? `<button class="iconbtn ${libSel ? 'shu' : ''}" id="l-sel" aria-label="${libSel ? 'Terminer la sélection' : 'Sélectionner plusieurs'}" title="${libSel ? 'Terminer' : 'Sélectionner'}">${libSel ? ICON.x2 : ICON.check2}</button>` : ''}<a class="iconbtn" href="#/lists" aria-label="Mes listes" title="Mes listes et favoris">${ICON.layers}</a><button class="iconbtn" id="l-view" aria-label="Changer l'affichage">${P.libView === 'list' ? ICON.grid : ICON.list}</button><a class="iconbtn shu" href="#/explore" aria-label="Ajouter">${ICON.plus}</a>`)}
     <div class="tabs" id="l-kind">${[['all', 'Tout'], ...Object.entries(KINDS)].map(([k2, v]) => `<button data-k="${k2}" class="${P.libKind === k2 ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div class="chips" id="l-chips">${chips}</div>
     <div class="libbar">
@@ -836,7 +830,7 @@ function drawDetail(key, m) {
       </div>
     </div>
     <div id="d-hist"></div>
-    ${e.chars?.length ? `<h2 class="sec">Personnages <small>voix japonaises</small></h2>${shelf(e.chars.map(c => `<div class="char" ${c.vaId ? `data-staff="${c.vaId}"` : ''}><div class="ci">${c.img ? `<img src="${h(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div><div class="t">${h(c.name)}</div><div class="m">${c.role === 'MAIN' ? 'Principal' : 'Secondaire'}${c.va ? ` · <span class="${c.vaId ? 'va-l' : ''}">${h(c.va)}</span>` : ''}</div></div>`), 'chars')}` : ''}
+    ${e.chars?.length ? `<h2 class="sec">Personnages <small>voix japonaises</small></h2>${shelf(e.chars.map(c => `<div class="char" ${c.vaId ? `data-staff="${c.vaId}"` : ''}><div class="ci">${c.img ? `<img src="${h(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div><div class="t">${h(c.name)}</div><div class="m">${c.role === 'MAIN' ? 'Principal' : 'Secondaire'}</div>${c.va ? `<div class="m va ${c.vaId ? 'va-l' : ''}">${h(c.va)}</div>` : ''}</div>`), 'chars')}` : ''}
     ${e.relations?.length ? `<h2 class="sec">Suites et liens <small>${e.relations.length}</small>${P.spoiler && L?.status !== 'completed' ? '<button class="more" id="d-relshow" style="background:none;border:0">Afficher</button>' : ''}</h2><div class="${P.spoiler && L?.status !== 'completed' ? 'rel-hide' : ''}" id="d-rel">${shelf(e.relations.map(r => poster(r, { browse: true }).replace('<div class="t">', `<div class="rel-kind">${h(S.REL[r.rel] || r.rel)}</div><div class="t">`)))}</div>` : ''}
     ${e.recos?.length ? `<h2 class="sec">Si tu as aimé <small>recommandations</small></h2>${shelf(e.recos.map(r => poster(r, { browse: true })))}` : ''}`;
   $main.querySelector('#d-share')?.addEventListener('click', async () => {
@@ -908,16 +902,18 @@ function trackCard(L, pct) {
     ${['planning', 'paused'].includes(L.status) ? `<div class="lbl">Priorité</div><div class="tabs" id="t-prio" style="max-width:340px">${[[-1, 'Basse'], [0, 'Normale'], [1, 'Haute']].map(([v, l]) => `<button data-v="${v}" class="${(L.prio || 0) === v ? 'on' : ''}">${l}</button>`).join('')}</div>${planMinutes(L) ? `<p class="tiny muted" style="margin:6px 0 0">À prévoir : ${L.kind === 'manga' ? `${L.total - (L.progress || 0)} chapitres (~${fmtMin(planMinutes(L))})` : fmtMin(planMinutes(L))}</p>` : ''}` : ''}
     <div class="lbl">Ma note ${L.rating ? `<b style="color:var(--gold)">${L.rating}/10</b>` : ''}</div>
     <div class="pips" id="t-rate">${Array.from({ length: 10 }, (_, i) => `<button data-r="${i + 1}" class="${L.rating >= i + 1 ? 'on' : ''}" aria-label="${i + 1} sur 10">${i + 1}</button>`).join('')}</div>
+    <div class="row" style="margin-top:14px"><button class="btn sm fav ${L.favorite ? 'on' : ''}" id="t-fav">${ICON.heart}${L.favorite ? 'Coup de cœur' : 'Coup de cœur ?'}</button></div>
+    <details class="more-d" id="t-more" ${P.trackMore ? 'open' : ''}><summary>Dates, étiquettes et notes<span class="muted">${[L.startDate && 'dates', (L.labels || []).length && (L.labels.length + ' étiquette' + (L.labels.length > 1 ? 's' : '')), L.notes && 'note', Object.keys(L.epNotes || {}).length && (Object.keys(L.epNotes).length + ' note' + (Object.keys(L.epNotes).length > 1 ? 's' : '') + ' par ' + (k === 'manga' ? 'chapitre' : 'épisode'))].filter(Boolean).join(' · ')}</span></summary>
     <div class="two"><div><div class="lbl">Commencé le</div><input class="input" id="t-start" type="date" value="${h(L.startDate || '')}"></div>
       <div><div class="lbl">Terminé le</div><input class="input" id="t-end" type="date" value="${h(L.endDate || '')}"></div></div>
-    <div class="two"><div><div class="lbl">${k === 'manga' ? 'Relectures' : 'Revisionnages'}</div><input class="input" id="t-rw" type="number" inputmode="numeric" min="0" value="${L.rewatch || 0}"></div>
-      <div><div class="lbl">Coup de cœur</div><button class="btn fav ${L.favorite ? 'on' : ''}" id="t-fav">${ICON.heart}${L.favorite ? 'Favori' : 'Ajouter'}</button></div></div>
+    <div class="lbl">${k === 'manga' ? 'Relectures' : 'Revisionnages'}</div><input class="input" id="t-rw" type="number" inputmode="numeric" min="0" value="${L.rewatch || 0}" style="max-width:140px">
     <div class="lbl">Étiquettes</div>
     <div class="tags" id="t-tags">${(L.labels || []).map(t => `<button class="tagx on" data-tag="${h(t)}">${h(t)} ✕</button>`).join('')}
       ${TAG_SUGG.filter(t => !(L.labels || []).includes(t)).map(t => `<button class="tagx" data-tag="${h(t)}">+ ${h(t)}</button>`).join('')}
       <button class="tagx" data-tag="__new">+ Autre…</button></div>
     <div class="lbl">Mes notes</div><textarea class="input" id="t-notes" placeholder="Ton avis, ton passage préféré, où tu t'es arrêté…">${h(L.notes || '')}</textarea>
     ${epNotesBlock(L)}
+    </details>
   </div>`;
 }
 function bindTrack(L) {
@@ -956,6 +952,7 @@ function bindTrack(L) {
     L.labels = [...set]; await up();
   };
   $main.querySelector('#t-rate').onclick = async ev => { const b = ev.target.closest('[data-r]'); if (!b) return; const r = Number(b.dataset.r); L.rating = L.rating === r ? 0 : r; log(L, 'rating', L.rating); await up(); };
+  $main.querySelector('#t-more')?.addEventListener('toggle', ev => { P.trackMore = ev.target.open; savePrefs(); });
   $main.querySelector('#t-fav').onclick = async () => { L.favorite = !L.favorite; await up(); };
   const num = (id, fn) => { const el = $main.querySelector(id); if (el) el.onchange = async () => { fn(el.value); await up(); }; };
   num('#t-prog', v => setProgress(L, v));
@@ -978,7 +975,7 @@ const JDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 async function vCalendar() {
   $main.innerHTML = `${top('Calendrier', 'Sorties de la semaine')}
     <div class="tabs" id="c-mode" style="max-width:420px">${[['mine', 'Mes animes'], ['all', 'Toute la saison']].map(([k, v]) => `<button data-k="${k}" class="${P.calMode === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-    <p class="muted small row" style="margin:10px 2px 16px;justify-content:space-between">Heure de diffusion au Japon, affichée dans ton fuseau horaire.<a href="#/season" style="color:var(--shu);font-weight:750">Toute la saison →</a></p>
+    <p class="muted small row" style="margin:10px 2px 16px;justify-content:space-between">Heure de diffusion au Japon, affichée dans ton fuseau horaire.<a class="tlink" href="#/season">Toute la saison →</a></p>
     <div id="c-body"><div class="spin"></div></div>`;
   $main.querySelector('#c-mode').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.calMode = b.dataset.k; calDay = null; savePrefs(); vCalendar(); };
   const start = new Date(); start.setHours(0, 0, 0, 0);
@@ -1096,8 +1093,10 @@ async function pStats(box) {
   const hEl = box.querySelector('.heat'); if (hEl) hEl.scrollLeft = hEl.scrollWidth;
   Promise.all([badgeData(), advancedStats()]).then(([bd, ad]) => {
     if (!box.isConnected) return;
-    box.querySelector('.heat-p').insertAdjacentHTML('afterend', `<div class="sgrid">${badgesPanel(bd)}</div>`);
-    box.querySelector('.sgrid:last-child').insertAdjacentHTML('beforeend', advancedPanels(ad));
+    const g = box.querySelector('.sgrid');
+    g.insertAdjacentHTML('beforeend', advancedPanels(ad));
+    g.insertAdjacentHTML('afterend', `<div class="sgrid" style="margin-top:16px">${badgesPanel(bd)}</div>`);
+    box.querySelector('#bdg-all')?.addEventListener('click', ev => { box.querySelector('.badges').classList.toggle('all'); ev.target.textContent = box.querySelector('.badges.all') ? 'Masquer' : `Voir les ${bd.B.length} badges`; });
   });
   box.querySelector('#goal-s').onclick = () => { localStorage.setItem('goal-' + year, box.querySelector('#goal').value || 0); localStorage.setItem('goalAt-' + year, Date.now()); syncSoon(2000); pStats(box); };
 }
@@ -1134,20 +1133,19 @@ async function pSettings(box) {
   box.innerHTML = `<div class="sgrid">
     ${syncPanel()}
     ${remindPanel()}
-    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.dl}</span>Importer ma liste</h3>
-      <p class="small muted">Récupère d'un coup ce que tu as déjà noté ailleurs. Seules les œuvres japonaises sont importées.</p>
-      <div class="lbl">Depuis AniList (profil public)</div>
-      <div class="row"><input class="input grow" id="al-user" placeholder="Nom d'utilisateur AniList" autocapitalize="off" autocomplete="off" style="flex:1;min-width:160px"><button class="btn shu" id="al-go">Importer</button></div>
-      <div class="lbl">Depuis MyAnimeList</div>
-      <p class="small muted" style="margin-top:0">Sur MyAnimeList : Profil → Export, puis choisis le fichier .xml (ou .xml.gz) ici.</p>
-      <button class="btn" id="mal-go">Choisir le fichier MAL</button><input type="file" id="mal-f" accept=".xml,.gz,application/xml,text/xml,application/gzip" hidden>
-      <div id="imp-st" class="small" style="margin-top:10px"></div></div>
-    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.save}</span>Sauvegarde et transfert</h3>
-      <p class="small muted">Exporte un fichier pour garder une copie de secours, ou pour transférer sans synchronisation (iCloud Drive, AirDrop, mail…). L'import fusionne en gardant la version la plus récente de chaque œuvre.</p>
-      <div class="row"><button class="btn shu" id="exp">Exporter (.json)</button><button class="btn" id="imp">Importer un fichier</button><button class="btn ghost" id="csv">Tableur (.csv)</button><input type="file" id="imp-f" accept=".json,application/json" hidden></div>
-      <p class="tiny muted">${lib.size} œuvres · dernière sauvegarde : ${lastBackup ? new Date(+lastBackup).toLocaleDateString('fr') : 'jamais'}</p></div>
+    <div class="panel"><h3 class="ph3"><span class="pi">${ICON.dl}</span>Importer et sauvegarder</h3>
+      <div class="lbl" style="margin-top:4px">Importer depuis AniList</div>
+      <div class="row"><input class="input grow" id="al-user" placeholder="Ton pseudo AniList" autocapitalize="off" autocomplete="off" style="flex:1;min-width:160px"><button class="btn shu" id="al-go">Importer</button></div>
+      <div class="lbl">Autres imports</div>
+      <div class="row"><button class="btn sm" id="mal-go">Fichier MyAnimeList</button><button class="btn sm" id="imp">Sauvegarde (.json)</button></div>
+      <input type="file" id="mal-f" accept=".xml,.gz,application/xml,text/xml,application/gzip" hidden><input type="file" id="imp-f" accept=".json,application/json" hidden>
+      <p class="tiny muted" style="margin:8px 0 0">MyAnimeList : Profil → Export, puis choisis le fichier .xml. Seules les œuvres japonaises sont importées.</p>
+      <div id="imp-st" class="small" style="margin-top:6px"></div>
+      <div class="lbl">Sauvegarder</div>
+      <div class="row"><button class="btn sm shu" id="exp">Exporter (.json)</button><button class="btn sm ghost" id="csv">Tableur (.csv)</button></div>
+      <p class="tiny muted" style="margin:8px 0 0">${lib.size} œuvres · dernière sauvegarde : ${lastBackup ? new Date(+lastBackup).toLocaleDateString('fr') : 'jamais'}</p></div>
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.book}</span>Catalogue hors ligne</h3>
-      <p class="small muted">Intégré à l'app : <b style="color:var(--text)">30 700 animes et films japonais</b>. Tu peux y ajouter les catalogues complets d'AniList pour tout chercher sans réseau (téléchargés une fois, du plus populaire au moins connu, avec reprise automatique).</p>
+      <p class="small muted">Déjà intégrés : <b style="color:var(--text)">30 700 animes et films</b>. Ajoute les catalogues AniList complets pour tout chercher sans réseau.</p>
       ${catBlock('MANGA', cs.MANGA, 'Mangas, light novels et one-shots', '≈ 60 000 titres · 45 min environ')}
       ${catBlock('ANIME', cs.ANIME, 'Animes et films (fiches AniList)', '≈ 20 000 titres · 15 min environ · complète le catalogue intégré')}
       ${coversBlock()}
@@ -1160,10 +1158,9 @@ async function pSettings(box) {
       <div class="lbl">Titres affichés</div><div class="tabs" id="s-lang">${[['romaji', 'Rōmaji'], ['en', 'Anglais'], ['ja', '日本語']].map(([k, v]) => `<button data-v="${k}" class="${P.titleLang === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.gear}</span>Application</h3>
       <p class="small muted">Version ${VERSION} · stockage utilisé ${est ? (est.usage / 1048576).toFixed(1) + ' Mo' : '?'}</p>
-      <div class="row"><button class="btn sm" id="upd">Chercher une mise à jour</button><button class="btn sm ghost" id="air">Rafraîchir les diffusions</button></div></div>
-    <div class="panel small muted"><h3 class="ph3"><span class="pi">${ICON.info}</span><span style="color:var(--text)">Sources et licences</span></h3>
-      <p>Données : <a href="https://anilist.co" target="_blank" rel="noopener" style="color:var(--shu)">AniList</a> (œuvres d'origine japonaise uniquement). Catalogue hors ligne : <a href="https://github.com/manami-project/anime-offline-database" target="_blank" rel="noopener" style="color:var(--shu)">anime-offline-database</a> (manami-project), licence ODbL 1.0. Police Dela Gothic One, licence SIL OFL. Couvertures © leurs ayants droit.</p></div>
-    <div class="panel danger-p"><h3 class="ph3"><span class="pi">${ICON.warn}</span>Zone sensible</h3><p class="small muted">Efface toute la bibliothèque et le journal de cet appareil.</p><button class="btn danger sm" id="wipe">Tout effacer</button></div>
+      <div class="row"><button class="btn sm" id="upd">Chercher une mise à jour</button><button class="btn sm ghost" id="air">Rafraîchir les diffusions</button></div>
+      <details class="more-d" style="margin-top:12px"><summary>Sources et licences</summary><p class="tiny muted">Données : <a href="https://anilist.co" target="_blank" rel="noopener" style="color:var(--shu)">AniList</a> (œuvres d'origine japonaise uniquement). Catalogue hors ligne : <a href="https://github.com/manami-project/anime-offline-database" target="_blank" rel="noopener" style="color:var(--shu)">anime-offline-database</a> (manami-project), licence ODbL 1.0. Recherche par image : trace.moe. Livres : Google Books, Open Library. Scanner : ZXing (MIT). Police Dela Gothic One (SIL OFL). Couvertures © leurs ayants droit.</p></details>
+      <div class="danger-z"><span class="small muted grow">Effacer toute la bibliothèque et le journal de cet appareil.</span><button class="btn danger sm" id="wipe">Tout effacer</button></div></div>
   </div>`;
   const $ = s => box.querySelector(s);
   bindSync(box);
@@ -1402,7 +1399,7 @@ function syncPanel() {
     ${on ? `<p class="small muted">Ta bibliothèque, ton journal et tes objectifs sont synchronisés entre tous tes appareils connectés, automatiquement, via un espace privé sur ton compte GitHub${localStorage.getItem('syncUser') ? ` (<b style="color:var(--text)">@${h(localStorage.getItem('syncUser'))}</b>)` : ''}.</p>
       <p class="tiny muted" id="sync-st"></p>
       <div class="row"><button class="btn shu sm" id="sync-now">${ICON.sync} Synchroniser</button><button class="btn ghost sm" id="sync-off">Déconnecter</button></div>`
-    : `<p class="small muted">Retrouve la même liste sur ton iPhone et ton PC. Les données sont gardées dans un espace privé (Gist secret) de ton compte GitHub, rien d'autre.</p>
+    : `<p class="small muted">La même liste sur ton iPhone et ton PC, via un espace privé de ton compte GitHub.</p>
       <ol class="steps small">
         <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Mangath%C3%A8que" target="_blank" rel="noopener" style="color:var(--shu);font-weight:750">Crée un jeton GitHub ${ICON.ext}</a> : la case <b>gist</b> est déjà cochée, choisis « No expiration » puis « Generate token ».</li>
         <li>Copie le jeton (il commence par <code>ghp_</code>) et colle-le ici.</li>
@@ -1441,7 +1438,7 @@ function goalInfo(year = new Date().getFullYear()) {
 }
 function goalCard() {
   const year = new Date().getFullYear(), g = goalInfo(year);
-  if (!g.goal) return lib.size >= 3 ? `<a class="goal-c empty-goal" href="#/profile/stats"><span class="pi">${ICON.target}</span><span class="grow"><b>Fixe-toi un objectif pour ${year}</b><span class="tiny muted">Combien d'œuvres veux-tu terminer cette année ?</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</a>` : '';
+  if (!g.goal) return lib.size ? `<a class="goal-c empty-goal" href="#/profile/stats"><span class="pi">${ICON.target}</span><span class="grow"><b>${g.done} terminé${g.done > 1 ? 's' : ''} en ${year}</b><span class="tiny muted">Fixe-toi un objectif pour l'année</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</a>` : '';
   const msg = g.done >= g.goal ? 'Objectif atteint, bravo ! 🎉' : g.ahead > 0 ? `En avance de ${g.ahead} sur le rythme` : g.ahead < 0 ? `${-g.ahead} de retard · ~${g.perMonth} par mois pour y arriver` : 'Pile dans le rythme';
   return `<a class="goal-c" href="#/profile/stats"><span class="pi">${ICON.target}</span><span class="grow"><span class="row" style="gap:6px;justify-content:space-between"><b>Objectif ${year}</b><span class="gn"><b>${g.done}</b> / ${g.goal}</span></span>
     <span class="gbar"><i style="width:${g.pct}%"></i><em style="left:${g.expPct}%"></em></span><span class="tiny muted">${msg}</span></span></a>`;
@@ -1869,7 +1866,7 @@ function remindPanel() {
       <button class="btn sm" id="nt-ics">${ICON.cal} Ajouter à mon agenda</button></div>
     <p class="tiny muted" style="margin-top:10px">${!sup ? (isIOS && !standalone ? 'Sur iPhone, installe d\'abord l\'app sur l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil) pour activer les notifications.' : 'Les notifications ne sont pas disponibles dans ce navigateur.')
       : perm === 'denied' ? 'Notifications bloquées : autorise-les dans les réglages du navigateur.'
-      : 'Les notifications arrivent quand l\'app est ouverte ou au moment où tu l\'ouvres. Pour une alerte garantie même app fermée, ajoute les sorties à ton agenda : le fichier contient les 4 prochaines semaines, avec une alerte à chaque épisode.'}</p></div>`;
+      : 'Les notifications arrivent quand l\'app est ouverte. Pour être prévenu même app fermée, ajoute les 4 prochaines semaines de sorties à ton agenda.'}</p></div>`;
 }
 function bindRemind(box) {
   box.querySelector('#nt-on')?.addEventListener('click', async () => {
@@ -2259,7 +2256,8 @@ function badgesPanel(d) {
   return `<div class="panel"><h3 class="ph3"><span class="pi">${ICON.target}</span>Défis du mois<span class="grow"></span><span class="tiny muted">encore ${Math.ceil(left)} j</span></h3>
       ${d.ch.map(c => `<div class="chl ${c.ok ? 'ok' : ''}"><span class="grow">${c.ok ? '✅' : '◻️'} ${h(c.name)}</span><b>${c.v}/${c.goal}</b></div><span class="gbar" style="height:6px;margin:6px 0 10px"><i style="width:${100 * c.v / c.goal}%;${c.ok ? 'background:var(--matcha)' : ''}"></i></span>`).join('')}</div>
     <div class="panel badges-p"><h3 class="ph3"><span class="pi">${ICON.star}</span>Badges<span class="grow"></span><span class="tiny muted">${got} / ${d.B.length}</span></h3>
-      <div class="badges">${d.B.map(b => `<div class="bdg ${b.ok ? 'ok' : ''}" title="${h(b.desc)}"><span class="bi">${b.ico}</span><b>${h(b.name)}</b><span class="tiny muted">${h(b.desc)}</span>${b.ok ? '' : `<span class="gbar" style="height:5px;margin-top:6px"><i style="width:${100 * b.v / b.goal}%"></i></span><span class="tiny muted">${b.v}/${b.goal}</span>`}</div>`).join('')}</div></div>`;
+      <div class="badges">${d.B.slice().sort((a, b) => b.ok - a.ok || (b.v / b.goal) - (a.v / a.goal)).map((b, i) => `<div class="bdg ${b.ok ? 'ok' : ''} ${b.ok || i < d.B.filter(x => x.ok).length + 3 ? 'top' : ''}" title="${h(b.desc)}"><span class="bi">${b.ico}</span><b>${h(b.name)}</b><span class="tiny muted">${h(b.desc)}</span>${b.ok ? '' : `<span class="gbar" style="height:5px;margin-top:6px"><i style="width:${100 * b.v / b.goal}%"></i></span><span class="tiny muted">${b.v}/${b.goal}</span>`}</div>`).join('')}</div>
+      <button class="btn sm ghost" id="bdg-all" style="margin-top:10px">Voir les ${d.B.length} badges</button></div>`;
 }
 
 // ================= Stats avancées =================
@@ -2287,11 +2285,11 @@ async function advancedStats() {
 }
 function advancedPanels(a) {
   const mx = Math.max(1, ...a.ml.map(x => x[1]));
-  const bars = (rows) => { const m = Math.max(1, ...rows.map(r => r[1])); return rows.map(([l, n, href]) => `<div class="hbar">${href ? `<a href="${href}" style="color:inherit">${h(l)}</a>` : `<span>${h(l)}</span>`}<span class="b"><i style="width:${100 * n / m}%"></i></span><b>${n}</b></div>`).join(''); };
+  const bars = (rows) => { const m = Math.max(1, ...rows.map(r => r[1])); return rows.map(([l, n, href]) => `<div class="hbar">${href ? `<a class="hb-l" href="${href}">${h(l)}</a>` : `<span>${h(l)}</span>`}<span class="b"><i style="width:${100 * n / m}%"></i></span><b>${n}</b></div>`).join(''); };
   const sign = d => (d > 0 ? '+' : '') + d.toFixed(1);
   return `${a.ml.some(x => x[1]) ? `<div class="panel"><h3>Temps passé par mois <span class="muted small" style="font-weight:600">· en heures</span></h3><div class="vbars">${a.ml.map(([l, n]) => `<div class="vb${n ? '' : ' z'}"><b>${n || ''}</b><span><i style="height:${100 * n / mx}%"></i></span><small>${l}</small></div>`).join('')}</div></div>` : ''}
     ${a.studios.length ? `<div class="panel"><h3>Studios préférés</h3>${bars(a.studios.map(([n, o]) => [n + (o.r.length ? ` · ★ ${(o.r.reduce((x, y) => x + y) / o.r.length).toFixed(1)}` : ''), o.n, o.id ? '#/studio/' + o.id : '']))}</div>` : ''}
-    ${a.decs.length ? `<div class="panel"><h3>Par décennie</h3>${bars(a.decs.map(([d, n]) => [`Années ${String(d).slice(2)}`.replace('Années 00', 'Années 2000').replace('Années 10', 'Années 2010').replace('Années 20', 'Années 2020'), n]))}</div>` : ''}
+    ${a.decs.length ? `<div class="panel"><h3>Par décennie</h3>${bars(a.decs.map(([d, n]) => [`Années ${+d >= 2000 ? d : String(d).slice(2)}`, n]))}</div>` : ''}
     ${a.cmp.length >= 3 ? `<div class="panel"><h3>Toi vs la moyenne AniList</h3><p class="small muted">En moyenne, tu notes <b style="color:var(--text)">${sign(a.avgD)}</b> point${Math.abs(a.avgD) >= 2 ? 's' : ''} ${a.avgD >= 0 ? 'au-dessus' : 'en dessous'} des autres (${a.cmp.length} œuvres comparées).</p>
       <div class="vs"><div><div class="lbl" style="margin-top:8px">Tu as plus aimé</div>${a.gen.filter(x => x.d > 0).map(x => `<a class="vs-i" href="#/m/${enc(x.e.key)}"><span class="ell">${h(titleOf(x.e))}</span><b style="color:var(--matcha)">${sign(x.d)}</b></a>`).join('') || '<p class="tiny muted">—</p>'}</div>
         <div><div class="lbl" style="margin-top:8px">Tu as moins aimé</div>${a.sev.filter(x => x.d < 0).map(x => `<a class="vs-i" href="#/m/${enc(x.e.key)}"><span class="ell">${h(titleOf(x.e))}</span><b style="color:var(--danger)">${sign(x.d)}</b></a>`).join('') || '<p class="tiny muted">—</p>'}</div></div></div>` : ''}`;
