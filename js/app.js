@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.3.1';
+const VERSION = '3.4.0';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -62,6 +62,7 @@ const ICON = {
   layers: I('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
   bell: I('<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>'), cal: I('<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
   scan: I('<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/>'), flag: I('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  image: I('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 3 3 3-3 5 5"/>'), eye: I('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   wifi: I('<path d="M2 2l20 20M8.5 16.5a5 5 0 017 0M5 12.9a10 10 0 015.2-2.8M19 12.9a10 10 0 00-2.4-1.7M12 20h.01"/>'),
 };
 
@@ -120,7 +121,7 @@ async function save(e, { quiet } = {}) {
   e.updatedAt = Date.now();
   lib.set(e.key, e);
   await db.put('library', e);
-  syncSoon();
+  syncSoon(); checkBadgesSoon();
   if (!quiet) refresh();
 }
 
@@ -174,7 +175,7 @@ function render() {
   document.querySelectorAll('.rail a[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === r || (r === 'm' && a.dataset.r === prevTab)));
   if (r !== 'm') prevTab = r;
   document.body.dataset.route = r;
-  const view = { home: vHome, library: vLibrary, explore: vExplore, calendar: vCalendar, profile: vProfile, m: () => vDetail(decodeURIComponent(arg || '')), season: () => vSeason(arg) }[r] || vHome;
+  const view = { home: vHome, library: vLibrary, explore: vExplore, calendar: vCalendar, profile: vProfile, m: () => vDetail(decodeURIComponent(arg || '')), season: () => vSeason(arg), studio: () => vPerson('studio', arg), staff: () => vPerson('staff', arg), lists: vLists, list: () => vList(arg) }[r] || vHome;
   view();
   $main.classList.remove('enter'); void $main.offsetWidth; $main.classList.add('enter');
   syncAppbar();
@@ -353,6 +354,7 @@ async function vHome() {
       <div class="kpi"><b>${ch.toLocaleString('fr')}</b><span>chapitres lus</span></div>
     </div>
     <div class="h-duo">${goalCard()}${lib.size ? `<button class="fr-btn pick-c" id="h-pick"><span class="pi">${ICON.dice}</span><span class="grow"><b>Que regarder ce soir ?</b><span class="tiny muted">Une idée tirée de ta liste, selon ton temps dispo</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>` : ''}</div>
+    ${marathonShelf()}
     ${needBackup ? `<div class="notice" style="align-items:center">💾<div class="grow">${lastB ? 'Ta dernière sauvegarde date de plus d\'un mois.' : 'Tu n\'as encore jamais sauvegardé ta bibliothèque.'} Tes données ne sont que sur cet appareil.</div><button class="btn sm shu" id="h-bk">Sauvegarder</button><button class="btn sm ghost" id="h-bk-x" aria-label="Plus tard">Plus tard</button></div>` : ''}
     ${fresh.length ? `<h2 class="sec">Nouveaux épisodes <small>sortis au Japon</small></h2>${shelf(fresh.map(e => `<div class="poster" data-open="${h(e.key)}"><div class="art">${art(e)}<span class="tag s-completed"><span class="dot"></span>Ép. ${(e.progress || 0) + 1} dispo</span><button class="plus" data-plus="${h(e.key)}" aria-label="Épisode vu">+1</button></div><div class="t">${h(titleOf(e))}</div><div class="m">vu ${e.progress || 0}/${e.total || '?'}</div></div>`))}` : ''}
     ${current.length > heroes.length ? `<h2 class="sec">Aussi en cours <small>${current.length - heroes.length}</small><a class="more" href="#/library" data-st="current">Tout voir</a></h2>${shelf(current.slice(heroes.length, 40).map(e => poster(e)))}` : ''}
@@ -480,7 +482,7 @@ function vLibrary() {
     : !list.length ? `<div class="empty"><div class="big">無</div>Rien ici avec ces filtres.</div>`
     : P.libView === 'list' ? `<div class="list">${list.map(listRow).join('')}</div>` : `<div class="posters">${list.map(e => poster(e)).join('')}</div>`;
   const focused = document.activeElement?.id === 'l-q';
-  $main.innerHTML = `${top('Bibliothèque', `${lib.size} œuvre${lib.size > 1 ? 's' : ''}`, `${lib.size ? `<button class="iconbtn ${libSel ? 'shu' : ''}" id="l-sel" aria-label="${libSel ? 'Terminer la sélection' : 'Sélectionner plusieurs'}" title="${libSel ? 'Terminer' : 'Sélectionner'}">${libSel ? ICON.x2 : ICON.check2}</button>` : ''}<button class="iconbtn" id="l-view" aria-label="Changer l'affichage">${P.libView === 'list' ? ICON.grid : ICON.list}</button><a class="iconbtn shu" href="#/explore" aria-label="Ajouter">${ICON.plus}</a>`)}
+  $main.innerHTML = `${top('Bibliothèque', `${lib.size} œuvre${lib.size > 1 ? 's' : ''}`, `${lib.size ? `<button class="iconbtn ${libSel ? 'shu' : ''}" id="l-sel" aria-label="${libSel ? 'Terminer la sélection' : 'Sélectionner plusieurs'}" title="${libSel ? 'Terminer' : 'Sélectionner'}">${libSel ? ICON.x2 : ICON.check2}</button>` : ''}<a class="iconbtn" href="#/lists" aria-label="Mes listes" title="Mes listes et favoris">${ICON.layers}</a><button class="iconbtn" id="l-view" aria-label="Changer l'affichage">${P.libView === 'list' ? ICON.grid : ICON.list}</button><a class="iconbtn shu" href="#/explore" aria-label="Ajouter">${ICON.plus}</a>`)}
     <div class="tabs" id="l-kind">${[['all', 'Tout'], ...Object.entries(KINDS)].map(([k2, v]) => `<button data-k="${k2}" class="${P.libKind === k2 ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div class="chips" id="l-chips">${chips}</div>
     <div class="libbar">
@@ -552,7 +554,7 @@ function vExplore() {
   const k = P.exKind;
   const fmts = k === 'manga' ? ['MANGA', 'NOVEL', 'ONE_SHOT'] : k === 'film' ? [] : ['TV', 'TV_SHORT', 'OVA', 'ONA', 'SPECIAL'];
   const nf = [ex.genre, ex.format, ex.year, ex.season, ex.airing, ex.sort].filter(Boolean).length;
-  $main.innerHTML = `${top('Explorer', 'Catalogue japonais', `<a class="iconbtn" href="#/season" aria-label="Saison en cours" title="Saison en cours">${ICON.cal}</a><button class="iconbtn" id="x-scan" aria-label="Scanner un tome" title="Scanner un tome">${ICON.scan}</button>`)}
+  $main.innerHTML = `${top('Explorer', 'Catalogue japonais', `<a class="iconbtn" href="#/season" aria-label="Saison en cours" title="Saison en cours">${ICON.cal}</a><button class="iconbtn" id="x-trace" aria-label="Retrouver un anime depuis une image" title="Retrouver un anime depuis une image">${ICON.image}</button><button class="iconbtn" id="x-scan" aria-label="Scanner un tome" title="Scanner un tome">${ICON.scan}</button>`)}
     <div class="tabs" id="x-kind">${Object.entries(KINDS).map(([k2, v]) => `<button data-k="${k2}" class="${k === k2 ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div class="bar2">
       <div class="search">${ICON.search}<input class="input" id="x-q" type="search" enterkeyhint="search" placeholder="Rechercher un titre…" value="${h(ex.term)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -574,6 +576,7 @@ function vExplore() {
     <div style="text-align:center;margin-top:26px"><button class="btn ghost sm" id="x-manual">${ICON.edit} Introuvable ? L'ajouter à la main</button></div>`;
   const qEl = $main.querySelector('#x-q');
   $main.querySelector('#x-scan').onclick = openScanner;
+  $main.querySelector('#x-trace').onclick = openTrace;
   $main.querySelector('#x-kind').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.exKind = b.dataset.k; savePrefs(); ex.format = ''; if (P.exKind === 'manga') ex.season = ''; vExplore(); runExplore(true); };
   qEl.oninput = debounce(() => { ex.term = qEl.value.trim(); runExplore(true); }, 450);
   qEl.onchange = () => rememberSearch(qEl.value.trim());
@@ -690,6 +693,7 @@ async function openSheet(key) {
         ${L && k !== 'film' && L.status !== 'completed' && !(L.total && L.progress >= L.total) ? `<button class="qa" data-a="plus">${ICON.plus}<span>${k === 'manga' ? 'Chapitre' : 'Épisode'} ${(L.progress || 0) + 1} ${k === 'manga' ? 'lu' : 'vu'}</span><small>${L.progress || 0}${L.total ? '/' + L.total : ''}</small></button>` : ''}
         ${L && L.status === 'planning' ? `<button class="qa" data-a="prio">${ICON.flag}<span>${L.prio === 1 ? 'Retirer la priorité' : 'Priorité haute'}</span></button>` : ''}
         ${L ? `<button class="qa" data-a="fav">${ICON.heart}<span>${L.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</span></button>` : ''}
+        <button class="qa" data-a="list">${ICON.list}<span>Ajouter à une liste</span></button>
         <button class="qa" data-a="open">${ICON.ext}<span>Ouvrir la fiche</span></button>
         ${L ? `<button class="qa danger" data-a="del">${ICON.trash}<span>Retirer de ma liste</span></button>` : ''}
       </div></div>`;
@@ -710,6 +714,7 @@ async function openSheet(key) {
     if (a === 'prio') { L.prio = L.prio === 1 ? 0 : 1; await save(L); toast(L.prio ? 'Priorité haute' : 'Priorité retirée'); }
     if (a === 'fav') { L.favorite = !L.favorite; await save(L); toast(L.favorite ? 'Ajouté aux favoris' : 'Retiré des favoris'); }
     if (a === 'open') location.hash = '#/m/' + enc(key);
+    if (a === 'list') setTimeout(() => openAddToList(L || m), 50);
     if (a === 'del') {
       const snap = { ...L };
       lib.delete(key); await db.del('library', key); log(L, 'remove'); refresh();
@@ -789,7 +794,7 @@ async function vDetail(key) {
     } catch {}
   }
 }
-const pickExtra = d => ({ synopsis: d.synopsis, studios: d.studios, tags: d.tags, genres: d.genres, banner: d.banner, score: d.score, volumes: d.volumes, duration: d.duration, nextEp: d.nextEp, airing: d.airing, relations: d.relations, recos: d.recos, links: d.links, trailer: d.trailer, chars: d.chars, season: d.season, year: d.year, altTitles: d.altTitles, color: d.color });
+const pickExtra = d => ({ synopsis: d.synopsis, studios: d.studios, studioRefs: d.studioRefs, tags: d.tags, genres: d.genres, banner: d.banner, score: d.score, volumes: d.volumes, duration: d.duration, nextEp: d.nextEp, airing: d.airing, relations: d.relations, recos: d.recos, links: d.links, trailer: d.trailer, chars: d.chars, season: d.season, year: d.year, altTitles: d.altTitles, color: d.color });
 
 function drawDetail(key, m) {
   const L = lib.get(key);
@@ -812,7 +817,7 @@ function drawDetail(key, m) {
     <div class="d-head fade-in"><div class="cv">${art(e, true)}</div>
       <div style="min-width:0;padding-bottom:4px"><h1>${h(titleOf(e))}</h1>
         ${alts.length ? `<div class="alt jp">${h(alts.join(' · '))}</div>` : ''}
-        ${e.studios?.length ? `<div class="alt">${h(e.studios.join(', '))}</div>` : ''}</div></div>
+        ${e.studioRefs?.length ? `<div class="alt">${e.studioRefs.map(s => `<a class="stu" href="#/studio/${s.id}">${h(s.name)}</a>`).join(', ')}</div>` : e.studios?.length ? `<div class="alt">${h(e.studios.join(', '))}</div>` : ''}</div></div>
     <div class="facts">${facts}</div>
     ${e.nextEp && e.nextEp.at * 1000 > Date.now() ? `<div class="next-ep"><span class="ne-n"><small>Ép.</small>${e.nextEp.ep}</span><div><b>Prochain épisode ${countdown(e.nextEp.at)}</b><div class="muted small">${new Date(e.nextEp.at * 1000).toLocaleString('fr', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · heure locale</div></div></div>` : ''}
     <div class="d-grid">
@@ -820,18 +825,19 @@ function drawDetail(key, m) {
       <div>
         ${e.anilistId && (e.relations?.some(r => ['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY'].includes(r.rel)) || (!e.relations && navigator.onLine)) ? `<button class="fr-btn" id="d-fr"><span class="pi">${ICON.layers}</span><span class="grow"><b>${e.kind === 'manga' ? 'Ordre de lecture' : 'Ordre de visionnage'}</b><span class="tiny muted">Saisons, films et OAV de la franchise, dans l'ordre</span></span>${ICON.back.replace('class="i"', 'class="i chev"')}</button>` : ''}
         ${watchCard(e)}
-        ${e.synopsis ? `<div class="card" style="margin-top:${e.links?.length || e.trailer ? 14 : 0}px"><h3>Synopsis <span style="text-transform:none;letter-spacing:0;font-weight:600">(anglais)</span></h3><div class="synopsis clamp" id="d-syn">${h(e.synopsis)}</div>${e.synopsis.length > 380 ? `<button class="btn sm ghost" style="margin-top:8px" id="d-more">Lire la suite</button>` : ''}</div>` : (e.anilistId && navigator.onLine ? `<div class="card"><div class="skel" style="height:90px;border-radius:12px"></div></div>` : '')}
+        ${e.synopsis ? `<div class="card" style="margin-top:${e.links?.length || e.trailer ? 14 : 0}px"><h3>Synopsis <span style="text-transform:none;letter-spacing:0;font-weight:600">(anglais)</span></h3><div class="synopsis clamp ${P.spoiler && L?.status !== 'completed' ? 'spoil' : ''}" id="d-syn">${h(e.synopsis)}</div>${P.spoiler && L?.status !== 'completed' ? `<button class="btn sm ghost" id="d-spoil" style="margin-top:8px">${ICON.eye} Afficher (mode spoiler)</button>` : ''}${e.synopsis.length > 380 ? `<button class="btn sm ghost" style="margin-top:8px" id="d-more">Lire la suite</button>` : ''}</div>` : (e.anilistId && navigator.onLine ? `<div class="card"><div class="skel" style="height:90px;border-radius:12px"></div></div>` : '')}
         ${(e.genres?.length || e.tags?.length) ? `<div class="card" style="margin-top:14px"><h3>Genres et thèmes</h3><div class="tags">${(e.genres || []).map(g => `<span>${h(GENRES[g] || g)}</span>`).join('')}${(e.tags || []).map(t => `<span class="muted">${h(t)}</span>`).join('')}</div></div>` : ''}
         <div class="row" style="margin-top:14px">
           ${e.anilistId ? `<a class="btn sm" href="https://anilist.co/${key[0] === 'M' ? 'manga' : 'anime'}/${e.anilistId}" target="_blank" rel="noopener">AniList ${ICON.ext}</a>` : ''}
           ${e.malId ? `<a class="btn sm" href="https://myanimelist.net/${key[0] === 'M' ? 'manga' : 'anime'}/${e.malId}" target="_blank" rel="noopener">MyAnimeList ${ICON.ext}</a>` : ''}
+          <button class="btn sm" id="d-list">${ICON.list} Ajouter à une liste</button>
           ${L ? `<span class="grow"></span><button class="btn sm danger" id="d-del">Retirer</button>` : ''}
         </div>
       </div>
     </div>
     <div id="d-hist"></div>
-    ${e.chars?.length ? `<h2 class="sec">Personnages <small>voix japonaises</small></h2>${shelf(e.chars.map(c => `<div class="char"><div class="ci">${c.img ? `<img src="${h(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div><div class="t">${h(c.name)}</div><div class="m">${c.role === 'MAIN' ? 'Principal' : 'Secondaire'}${c.va ? ' · ' + h(c.va) : ''}</div></div>`), 'chars')}` : ''}
-    ${e.relations?.length ? `<h2 class="sec">Suites et liens <small>${e.relations.length}</small></h2>${shelf(e.relations.map(r => poster(r, { browse: true }).replace('<div class="t">', `<div class="rel-kind">${h(S.REL[r.rel] || r.rel)}</div><div class="t">`)))}` : ''}
+    ${e.chars?.length ? `<h2 class="sec">Personnages <small>voix japonaises</small></h2>${shelf(e.chars.map(c => `<div class="char" ${c.vaId ? `data-staff="${c.vaId}"` : ''}><div class="ci">${c.img ? `<img src="${h(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</div><div class="t">${h(c.name)}</div><div class="m">${c.role === 'MAIN' ? 'Principal' : 'Secondaire'}${c.va ? ` · <span class="${c.vaId ? 'va-l' : ''}">${h(c.va)}</span>` : ''}</div></div>`), 'chars')}` : ''}
+    ${e.relations?.length ? `<h2 class="sec">Suites et liens <small>${e.relations.length}</small>${P.spoiler && L?.status !== 'completed' ? '<button class="more" id="d-relshow" style="background:none;border:0">Afficher</button>' : ''}</h2><div class="${P.spoiler && L?.status !== 'completed' ? 'rel-hide' : ''}" id="d-rel">${shelf(e.relations.map(r => poster(r, { browse: true }).replace('<div class="t">', `<div class="rel-kind">${h(S.REL[r.rel] || r.rel)}</div><div class="t">`)))}</div>` : ''}
     ${e.recos?.length ? `<h2 class="sec">Si tu as aimé <small>recommandations</small></h2>${shelf(e.recos.map(r => poster(r, { browse: true })))}` : ''}`;
   $main.querySelector('#d-share')?.addEventListener('click', async () => {
     const url = `https://anilist.co/${e.kind === 'manga' ? 'manga' : 'anime'}/${e.anilistId}`;
@@ -840,6 +846,10 @@ function drawDetail(key, m) {
     try { await navigator.clipboard.writeText(`${text} — ${url}`); toast('Lien copié'); } catch { toast(url); }
   });
   $main.querySelector('#d-fr')?.addEventListener('click', () => openFranchise(e));
+  $main.querySelector('#d-list').onclick = () => openAddToList(L || e);
+  $main.querySelector('#d-spoil')?.addEventListener('click', ev => { document.getElementById('d-syn').classList.remove('spoil'); ev.target.closest('button').remove(); });
+  $main.querySelector('#d-relshow')?.addEventListener('click', ev => { document.getElementById('d-rel').classList.remove('rel-hide'); ev.target.remove(); });
+  $main.querySelectorAll('[data-staff]').forEach(el => el.onclick = () => { if (!dragMoved) location.hash = '#/staff/' + el.dataset.staff; });
   $main.querySelector('#d-back').onclick = () => { if (history.length > 1) history.back(); else location.hash = '#/' + prevTab; };
   $main.querySelector('#d-more')?.addEventListener('click', ev => { document.getElementById('d-syn').classList.remove('clamp'); ev.target.remove(); });
   $main.querySelector('#d-add')?.addEventListener('click', async ev => {
@@ -889,7 +899,7 @@ function trackCard(L, pct) {
       <div class="pbar-lg"><i style="width:${pct}%"></i></div>
       ${L.total && L.total <= 220 ? `<details class="epg" ${P.epOpen ? 'open' : ''}><summary>${k === 'manga' ? 'Grille des chapitres' : 'Grille des épisodes'}<span class="muted">touche un numéro</span></summary><div class="epgrid" id="t-eps">${Array.from({ length: L.total }, (_, i) => `<button data-ep="${i + 1}" class="${i < (L.progress || 0) ? 'on' : ''} ${i === (L.progress || 0) ? 'nx' : ''} ${L.epNotes?.[i + 1] ? 'nt' : ''}" ${L.epNotes?.[i + 1] ? `title="${h(L.epNotes[i + 1])}"` : ''}>${i + 1}</button>`).join('')}</div></details>` : ''}
       ${L.status !== 'completed' && timeLeft(L) ? `<div class="tiny muted" style="margin-top:6px">Encore ${timeLeft(L)} de visionnage pour finir</div>` : ''}
-      ${L.status !== 'completed' && L.total ? `<button class="btn sm ghost" id="t-done" style="margin-top:10px">✓ Tout marquer comme ${k === 'manga' ? 'lu' : 'vu'}</button>` : ''}
+      ${L.status !== 'completed' && L.total ? `<div class="row" style="margin-top:10px"><button class="btn sm ghost" id="t-done">✓ Tout marquer comme ${k === 'manga' ? 'lu' : 'vu'}</button><button class="btn sm ${L.marathon ? 'shu' : ''}" id="t-mara">${ICON.flame} ${L.marathon ? 'Marathon · ' + new Date(L.marathon.end + 'T12:00').toLocaleDateString('fr', { day: 'numeric', month: 'short' }) : 'Marathon'}</button></div>` : ''}
       ${!L.total || L.key.startsWith('C-') ? `<div class="row" style="margin-top:10px"><span class="small muted">Total :</span><input class="input" id="t-total" type="number" inputmode="numeric" min="0" style="width:110px;padding:8px 12px" value="${L.total || ''}" placeholder="?"></div>` : ''}
       ${k === 'manga' ? `<div class="two" style="margin-top:4px"><div><div class="lbl">Tomes lus</div><input class="input" id="t-vol" type="number" inputmode="numeric" min="0" value="${L.volProgress || 0}"></div>
         <div><div class="lbl">Tomes possédés</div><input class="input" id="t-owned" type="number" inputmode="numeric" min="0" value="${L.owned || 0}"></div></div>
@@ -955,6 +965,7 @@ function bindTrack(L) {
   num('#t-rw', v => { L.rewatch = Math.max(0, parseInt(v) || 0); });
   num('#t-start', v => { L.startDate = v; });
   num('#t-end', v => { L.endDate = v; });
+  $main.querySelector('#t-mara')?.addEventListener('click', () => openMarathon(L));
   $main.querySelector('#t-prio')?.addEventListener('click', async ev => { const b = ev.target.closest('[data-v]'); if (!b) return; L.prio = Number(b.dataset.v); await up(); });
   bindEpNotes(L, up);
   const notes = $main.querySelector('#t-notes');
@@ -1083,6 +1094,11 @@ async function pStats(box) {
       ${vols ? `<div class="panel"><h3>Collection</h3><p><b style="font-family:var(--display);font-size:28px;font-weight:400">${vols}</b> tomes possédés</p></div>` : ''}
     </div>`;
   const hEl = box.querySelector('.heat'); if (hEl) hEl.scrollLeft = hEl.scrollWidth;
+  Promise.all([badgeData(), advancedStats()]).then(([bd, ad]) => {
+    if (!box.isConnected) return;
+    box.querySelector('.heat-p').insertAdjacentHTML('afterend', `<div class="sgrid">${badgesPanel(bd)}</div>`);
+    box.querySelector('.sgrid:last-child').insertAdjacentHTML('beforeend', advancedPanels(ad));
+  });
   box.querySelector('#goal-s').onclick = () => { localStorage.setItem('goal-' + year, box.querySelector('#goal').value || 0); localStorage.setItem('goalAt-' + year, Date.now()); syncSoon(2000); pStats(box); };
 }
 
@@ -1139,6 +1155,8 @@ async function pSettings(box) {
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.palette}</span>Affichage</h3>
       <div class="lbl">Thème</div><div class="tabs" id="s-theme">${[['auto', 'Auto'], ['dark', 'Encre'], ['light', 'Papier']].map(([k, v]) => `<button data-v="${k}" class="${P.theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
       <div class="lbl">Couleur d'accent</div><div class="swatches" id="s-acc">${Object.entries(ACCENTS).map(([k, [n, c]]) => `<button data-v="${k}" class="${(P.accent || 'shu') === k ? 'on' : ''}" style="--sw:${c}" aria-label="${n}"><i></i><span>${n}</span></button>`).join('')}</div>
+      <div class="lbl">Mode spoiler</div><div class="tabs" id="s-spoil">${[[0, 'Tout afficher'], [1, 'Masquer les spoilers']].map(([k, v]) => `<button data-v="${k}" class="${(P.spoiler ? 1 : 0) === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <p class="tiny muted" style="margin:6px 0 0">Cache le synopsis et les suites des œuvres que tu n'as pas terminées.</p>
       <div class="lbl">Titres affichés</div><div class="tabs" id="s-lang">${[['romaji', 'Rōmaji'], ['en', 'Anglais'], ['ja', '日本語']].map(([k, v]) => `<button data-v="${k}" class="${P.titleLang === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
     <div class="panel"><h3 class="ph3"><span class="pi">${ICON.gear}</span>Application</h3>
       <p class="small muted">Version ${VERSION} · stockage utilisé ${est ? (est.usage / 1048576).toFixed(1) + ' Mo' : '?'}</p>
@@ -1157,6 +1175,7 @@ async function pSettings(box) {
   $('#mal-go').onclick = () => $('#mal-f').click(); $('#mal-f').onchange = ev => ev.target.files[0] && importMAL(ev.target.files[0], $('#imp-st'));
   $('#s-theme').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.theme = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
   $('#s-acc').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.accent = b.dataset.v; savePrefs(); applyTheme(); pSettings(box); };
+  $('#s-spoil').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.spoiler = b.dataset.v === '1'; savePrefs(); pSettings(box); };
   $('#s-lang').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; P.titleLang = b.dataset.v; savePrefs(); pSettings(box); };
   $('#upd').onclick = async () => { const r = await navigator.serviceWorker?.getRegistration(); if (!r) return toast('Indisponible'); await r.update().catch(() => {}); toast(r.installing || r.waiting ? 'Mise à jour en cours…' : 'Tu as la dernière version'); };
   $('#air').onclick = async () => { await refreshAiring(true); toast('Diffusions à jour'); };
@@ -1319,7 +1338,8 @@ let syncBusy = false, syncTimer = 0, syncErr = '';
 const goalsLocal = () => { const g = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); const m = /^goal-(\d{4})$/.exec(k); if (m) g[m[1]] = { n: Number(localStorage.getItem(k)) || 0, at: Number(localStorage.getItem('goalAt-' + m[1]) || 0) }; } return g; };
 async function syncPayload(del) {
   const hist = (await db.all('history').catch(() => [])).sort((a, b) => b.at - a.at).slice(0, 5000).map(({ id, ...x }) => x);
-  return { app: 'mangatheque', v: 1, at: Date.now(), items: [...lib.values()].map(e => { const o = { ...e }; SYNC_DROP.forEach(k => delete o[k]); return o; }), deleted: del || {}, history: hist, goals: goalsLocal() };
+  const lists = await getLists();
+  return { app: 'mangatheque', v: 1, at: Date.now(), lists, favPeople: { at: Number(localStorage.getItem('favPeopleAt') || 0), data: favP() }, items: [...lib.values()].map(e => { const o = { ...e }; SYNC_DROP.forEach(k => delete o[k]); return o; }), deleted: del || {}, history: hist, goals: goalsLocal() };
 }
 function syncSoon(ms = 12000) { if (!Sync.getGist()) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), ms); }
 async function tomb(key) { const d = (await db.get('kv', 'sync-del').catch(() => null)) || {}; d[key] = Date.now(); await db.put('kv', d, 'sync-del').catch(() => {}); }
@@ -1353,6 +1373,8 @@ async function syncNow({ manual } = {}) {
         const have = new Set((await db.all('history').catch(() => [])).map(sig));
         for (const x of remote.history) if (!have.has(sig(x))) { have.add(sig(x)); await db.add('history', x).catch(() => {}); }
       }
+      if (remote.lists && (remote.lists.at || 0) > ((await getLists()).at || 0)) { await db.put('kv', remote.lists, 'lists'); changed++; }
+      if (remote.favPeople && (remote.favPeople.at || 0) > Number(localStorage.getItem('favPeopleAt') || 0)) { localStorage.setItem('favPeople', JSON.stringify(remote.favPeople.data)); localStorage.setItem('favPeopleAt', remote.favPeople.at); }
       for (const [y, g] of Object.entries(remote.goals || {})) {
         if ((g.at || 0) > Number(localStorage.getItem('goalAt-' + y) || 0) || !localStorage.getItem('goal-' + y)) { localStorage.setItem('goal-' + y, g.n); localStorage.setItem('goalAt-' + y, g.at || 0); }
       }
@@ -1951,6 +1973,330 @@ async function handleIsbn(isbn) {
   draw();
 }
 
+// ================= Recherche par capture d'écran =================
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 720 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+  } catch { return file; }
+}
+const tc = sec => { sec = Math.max(0, Math.floor(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+function openTrace() {
+  $modal.innerHTML = `<div class="mh"><h3>Quel est cet anime ?</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+    <div class="mb"><p class="small muted" style="margin-top:0">Envoie une capture d'écran d'un anime : l'app retrouve l'œuvre, l'épisode et le moment exact.</p>
+      <label class="drop" id="tr-drop"><input type="file" accept="image/*" id="tr-f" hidden>${ICON.image}<b>Choisir une image</b><span class="tiny muted">${matchMedia('(pointer:fine)').matches ? 'ou glisse-la ici, ou colle-la (Ctrl+V)' : 'depuis tes photos ou tes captures'}</span></label>
+      <div id="tr-res"></div><p class="tiny muted" style="margin:12px 0 0">Recherche par <a href="https://trace.moe" target="_blank" rel="noopener" style="color:var(--shu)">trace.moe</a>. Marche mieux avec une image plein écran, sans recadrage.</p></div>`;
+  openModal();
+  const run = async file => {
+    if (!file || !file.type.startsWith('image/')) return;
+    if (!navigator.onLine) return toast('Connexion nécessaire');
+    const res = document.getElementById('tr-res'); if (!res) return;
+    const url = URL.createObjectURL(file);
+    res.innerHTML = `<div class="tr-prev"><img src="${url}" alt=""></div><div class="spin" style="margin:18px auto"></div>`;
+    try {
+      const list = (await S.traceSearch(await shrinkImage(file))).slice(0, 4);
+      if (!list.length) throw new Error('Aucun anime reconnu.');
+      const ids = [...new Set(list.map(x => x.id))];
+      let media = [];
+      try { const d = await S.gql(`query($ids:[Int]){ Page(perPage:10){ media(id_in:$ids){ ${S.FIELDS} } } }`, { ids }); media = d.Page.media.filter(m => m.countryOfOrigin === 'JP').map(S.fromAniList); media.forEach(m => seen.set(m.key, m)); } catch {}
+      const el = document.getElementById('tr-res'); if (!el) return;
+      const best = list[0];
+      el.innerHTML = `<div class="tr-prev"><img src="${url}" alt=""></div>
+        <div class="lbl">${best.sim >= .9 ? 'Trouvé !' : 'Résultats possibles'}</div><div class="list" style="margin-top:0">${list.map(x => {
+          const m = media.find(y => y.anilistId === x.id); const L = m && lib.get(m.key);
+          const t = m ? titleOf(L || m) : (x.title.romaji || x.title.english || x.title.native || 'Anime');
+          return `<div class="li tr-i" ${m ? `data-tr="${h(m.key)}"` : ''}><div class="art tr-a">${x.image ? `<img src="${h(x.image)}" alt="" loading="lazy">` : m ? art(m) : ''}</div>
+            <div class="info"><div class="t">${h(t)}</div><div class="m">${x.episode ? `Épisode ${x.episode} · ` : ''}${tc(x.from)}${m?.year ? ' · ' + m.year : ''}</div>
+            <div class="m"><span class="simb"><i style="width:${Math.round(x.sim * 100)}%"></i></span>${Math.round(x.sim * 100)} %${L ? ` · <span class="s-${L.status}"><span class="dot"></span> ${h(stLabel(L.status, L.kind))}</span>` : ''}</div></div>
+            ${m && !L ? `<button class="iconbtn shu" data-tradd="${h(m.key)}" aria-label="Ajouter">${ICON.plus}</button>` : ''}</div>`; }).join('')}</div>
+        ${list[0].sim < .85 ? '<p class="tiny muted">Ressemblance faible : essaie avec une autre image.</p>' : ''}`;
+      el.querySelector('.list').onclick = async ev => {
+        const a = ev.target.closest('[data-tradd]');
+        if (a) { ev.stopPropagation(); const m = seen.get(a.dataset.tradd); await addToLib(m, 'planning'); toast(`Ajouté à « ${stLabel('planning', m.kind)} »`); a.remove(); return; }
+        const row = ev.target.closest('[data-tr]'); if (!row) return;
+        $modal.close(); location.hash = '#/m/' + enc(row.dataset.tr);
+      };
+    } catch (e) { const el = document.getElementById('tr-res'); if (el) el.innerHTML = `<div class="tr-prev"><img src="${url}" alt=""></div><p class="small" style="color:var(--danger)">${h(e.message || 'Erreur')}</p>`; }
+  };
+  const f = $modal.querySelector('#tr-f');
+  f.onchange = () => run(f.files[0]);
+  const drop = $modal.querySelector('#tr-drop');
+  drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('over'); run(ev.dataTransfer.files[0]); };
+  const paste = ev => { if (!$modal.open || !document.getElementById('tr-drop')) return removeEventListener('paste', paste); const it = [...(ev.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (it) run(it.getAsFile()); };
+  addEventListener('paste', paste);
+}
+
+// ================= Planificateur de marathon =================
+const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+function marathonInfo(L) {
+  const M = L.marathon; if (!M || !L.total) return null;
+  const days = Math.max(1, dayDiff(M.start, M.end) + 1);
+  const elapsed = Math.min(days, Math.max(0, dayDiff(M.start, today()) + 1));
+  const todo = L.total - M.from;
+  const target = Math.min(L.total, M.from + Math.ceil(todo * elapsed / days));
+  const prevTarget = Math.min(L.total, M.from + Math.ceil(todo * (elapsed - 1) / days));
+  const left = L.total - (L.progress || 0);
+  const daysLeft = Math.max(0, dayDiff(today(), M.end) + 1);
+  const perDay = daysLeft ? Math.ceil(left / daysLeft) : left;
+  const done = (L.progress || 0) >= L.total, late = !done && today() > M.end;
+  return { days, elapsed, target, left, daysLeft, perDay, done, late, diff: (L.progress || 0) - target, behind: Math.max(0, prevTarget - (L.progress || 0)), pct: Math.min(100, 100 * ((L.progress || 0) - M.from) / Math.max(1, todo)), expPct: 100 * elapsed / days };
+}
+function openMarathon(L) {
+  const u = L.kind === 'manga' ? 'chapitres' : 'épisodes';
+  const left = L.total - (L.progress || 0);
+  const def = new Date(Date.now() + 14 * 864e5); const defS = new Date(def - def.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  $modal.innerHTML = `<div class="mh"><h3>Planifier un marathon</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+    <div class="mb"><p class="small muted" style="margin-top:0">Encore <b style="color:var(--text)">${left} ${u}</b> pour finir <b style="color:var(--text)">${h(titleOf(L))}</b>${timeLeft(L) ? ` (${timeLeft(L)})` : ''}.</p>
+      <div class="lbl">Je veux finir avant le</div><input class="input" type="date" id="mr-d" min="${today()}" value="${h(L.marathon?.end || defS)}">
+      <div class="row" style="margin-top:10px">${[[3, '3 jours'], [7, '1 semaine'], [14, '2 semaines'], [30, '1 mois']].map(([n, l]) => `<button class="chip" data-mr="${n}">${l}</button>`).join('')}</div>
+      <div class="mr-plan" id="mr-plan"></div>
+      <div class="row" style="margin-top:14px"><button class="btn shu" id="mr-go" style="flex:1">${ICON.flame} Lancer le marathon</button>${L.marathon ? `<button class="btn ghost" id="mr-stop">Arrêter</button>` : ''}</div></div>`;
+  openModal();
+  const d = $modal.querySelector('#mr-d');
+  const plan = () => {
+    const n = Math.max(1, dayDiff(today(), d.value) + 1), per = Math.ceil(left / n);
+    const mins = L.kind === 'anime' ? per * (L.duration || 24) : L.kind === 'manga' ? per * 5 : 0;
+    $modal.querySelector('#mr-plan').innerHTML = d.value < today() ? '<p class="small" style="color:var(--danger)">Choisis une date à venir.</p>'
+      : `<div class="mr-big"><b>${per}</b><span>${per > 1 ? u : u.slice(0, -1)} par jour</span></div><p class="small muted" style="text-align:center;margin:0">pendant ${n} jour${n > 1 ? 's' : ''}${mins ? ` · environ ${fmtMin(mins)} par jour` : ''}</p>`;
+  };
+  d.oninput = plan; plan();
+  $modal.querySelectorAll('[data-mr]').forEach(b => b.onclick = () => { const x = new Date(Date.now() + (Number(b.dataset.mr) - 1) * 864e5); d.value = new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); plan(); });
+  $modal.querySelector('#mr-go').onclick = async () => {
+    if (!d.value || d.value < today()) return toast('Choisis une date à venir');
+    L.marathon = { start: today(), end: d.value, from: L.progress || 0 };
+    if (L.status === 'planning' || L.status === 'paused') applyStatus(L, 'current');
+    $modal.close(); await save(L); toast('Marathon lancé ! Suis-le depuis l\'Accueil');
+  };
+  $modal.querySelector('#mr-stop')?.addEventListener('click', async () => { delete L.marathon; $modal.close(); await save(L); toast('Marathon arrêté'); });
+}
+function marathonShelf() {
+  const ms = [...lib.values()].filter(e => e.marathon && e.total && !((e.progress || 0) >= e.total && today() > e.marathon.end));
+  if (!ms.length) return '';
+  return `<h2 class="sec">Marathons <small>${ms.length} en cours</small></h2><div class="mr-list">${ms.map(e => {
+    const i = marathonInfo(e); const u = short(e.kind);
+    const msg = i.done ? 'Terminé, bravo ! 🎉' : i.late ? `Date dépassée · encore ${i.left} ${u}` : i.diff >= 0 ? (i.diff > 0 ? `En avance de ${i.diff} ${u}` : 'Objectif du jour atteint ✓') + ` · ${i.perDay}/jour` : i.behind ? `${i.behind} ${u} de retard · objectif du jour : ${u} ${i.target}` : `Aujourd'hui : encore ${-i.diff} (jusqu'à l'${u} ${i.target})`;
+    return `<div class="mr-c" data-open="${h(e.key)}"><div class="sc">${art(e)}</div><div class="grow" style="min-width:0"><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><b class="ell">${h(titleOf(e))}</b><span class="tiny muted" style="white-space:nowrap">${i.done ? '' : `J-${i.daysLeft}`}</span></div>
+      <span class="gbar" style="margin:8px 0 6px"><i style="width:${i.pct}%"></i><em style="left:${i.expPct}%"></em></span><div class="tiny ${i.behind && !i.done ? '' : 'muted'}" ${i.behind && !i.done ? 'style="color:var(--gold)"' : ''}>${msg}</div></div>
+      ${!i.done ? `<button class="iconbtn shu" data-plus="${h(e.key)}" aria-label="+1">+1</button>` : ''}</div>`; }).join('')}</div>`;
+}
+
+// ================= Studios et seiyuu =================
+const favP = () => JSON.parse(localStorage.getItem('favPeople') || '{"studios":[],"staff":[]}');
+function setFavP(f) { localStorage.setItem('favPeople', JSON.stringify(f)); localStorage.setItem('favPeopleAt', Date.now()); syncSoon(); }
+async function vPerson(kind, id) {
+  id = Number(id);
+  const isStudio = kind === 'studio';
+  $main.innerHTML = `<div class="top"><button class="iconbtn" id="pp-back" aria-label="Retour">${ICON.back}</button><div class="grow"><div class="sub">${isStudio ? 'Studio' : 'Seiyuu · voix japonaise'}</div><h1 id="pp-t">…</h1></div><button class="iconbtn" id="pp-fav" aria-label="Favori">${ICON.heart}</button></div>
+    <div id="pp-body"><div class="posters">${Array.from({ length: 10 }, () => '<div class="poster"><div class="art skel"></div></div>').join('')}</div></div>`;
+  $main.querySelector('#pp-back').onclick = () => history.length > 1 ? history.back() : (location.hash = '#/home');
+  let d;
+  try { d = await cached(`${kind}-${id}`, 60 * 24 * 3, () => isStudio ? S.studio(id) : S.staff(id)); }
+  catch { const b = document.getElementById('pp-body'); if (b) b.innerHTML = `<div class="empty"><div class="big">人</div>${navigator.onLine ? 'AniList ne répond pas, réessaie.' : 'Disponible avec une connexion.'}</div>`; return; }
+  if (!document.getElementById('pp-body')) return;
+  d.items.forEach(m => seen.set(m.key, m));
+  const key = isStudio ? 'studios' : 'staff';
+  const isFav = () => favP()[key].some(x => x.id === id);
+  const favBtn = $main.querySelector('#pp-fav');
+  const drawFav = () => { favBtn.classList.toggle('shu', isFav()); favBtn.setAttribute('aria-label', isFav() ? 'Retirer des favoris' : 'Ajouter aux favoris'); };
+  drawFav();
+  favBtn.onclick = () => { const f = favP(); f[key] = isFav() ? f[key].filter(x => x.id !== id) : [...f[key], { id, name: d.name, img: d.img || '' }]; setFavP(f); drawFav(); toast(isFav() ? 'Ajouté à tes favoris' : 'Retiré des favoris'); };
+  document.getElementById('pp-t').textContent = d.name;
+  const mine = d.items.filter(m => lib.has(m.key));
+  const done = mine.filter(m => lib.get(m.key).status === 'completed').length;
+  const rated = mine.map(m => lib.get(m.key).rating).filter(Boolean);
+  const cardP = m => poster(m, { browse: true }).replace('<div class="t">', m.char ? `<div class="rel-kind">${h(m.char)}${m.role === 'MAIN' ? ' · principal' : ''}</div><div class="t">` : '<div class="t">');
+  document.getElementById('pp-body').innerHTML = `${!isStudio && d.img ? `<div class="pp-head"><img src="${h(d.img)}" alt="" referrerpolicy="no-referrer"><div>${d.native ? `<div class="jp" style="font-size:18px">${h(d.native)}</div>` : ''}${d.home ? `<div class="small muted">${h(d.home)}</div>` : ''}</div></div>` : ''}
+    <div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><b>${d.items.length}${d.hasNext ? '+' : ''}</b><span>${isStudio ? 'œuvres' : 'rôles'}</span></div><div class="kpi shu"><b>${mine.length}</b><span>dans ta liste</span></div><div class="kpi"><b>${rated.length ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) : done}</b><span>${rated.length ? 'ma moyenne' : 'terminées'}</span></div></div>
+    ${mine.length ? `<h2 class="sec">Dans ta liste <small>${mine.length}</small></h2>${shelf(mine.map(cardP))}` : ''}
+    <h2 class="sec">${isStudio ? 'Toutes les œuvres' : 'Tous les rôles'} <small>du plus récent au plus ancien</small></h2><div class="posters">${d.items.map(cardP).join('')}</div>`;
+  initShelves(document.getElementById('pp-body'));
+}
+
+// ================= Listes thématiques =================
+async function getLists() { return ((await db.get('kv', 'lists').catch(() => null)) || { at: 0, data: [] }); }
+async function putLists(data) { await db.put('kv', { at: Date.now(), data }, 'lists'); syncSoon(); }
+const snap = m => ({ key: m.key, title: m.title, titleEn: m.titleEn, titleJa: m.titleJa, kind: m.kind, format: m.format, year: m.year, cover: m.cover, coverSm: m.coverSm, anilistId: m.anilistId });
+const LIST_EMO = ['📚', '⭐', '🔥', '🌸', '🎬', '😭', '⚔️', '👻', '❤️', '🍿'];
+async function vLists() {
+  const L = (await getLists()).data;
+  const f = favP();
+  $main.innerHTML = `${top('Mes listes', 'Listes perso et favoris', `<button class="iconbtn shu" id="ls-new" aria-label="Nouvelle liste">${ICON.plus}</button>`)}
+    ${L.length ? `<div class="lists-g">${L.map(l => { const its = l.items.slice(0, 4); return `<a class="lst-c" href="#/list/${h(l.id)}"><div class="lst-cv">${its.map(i => `<span>${art(lib.get(i.key) || i)}</span>`).join('')}${Array.from({ length: 4 - its.length }, () => '<span></span>').join('')}</div><div class="lst-i"><b>${h(l.emoji || '📚')} ${h(l.name)}</b><span class="tiny muted">${l.items.length} œuvre${l.items.length > 1 ? 's' : ''}</span></div></a>`; }).join('')}</div>`
+      : `<div class="empty"><div class="big">列</div>Crée des listes à ta façon : « Top Ghibli », « À montrer à mes potes »…<br><br><button class="btn shu" id="ls-new2">${ICON.plus} Créer une liste</button></div>`}
+    <h2 class="sec">Studios favoris <small>${f.studios.length}</small></h2>
+    ${f.studios.length ? `<div class="chips" style="flex-wrap:wrap">${f.studios.map(s => `<a class="chip" href="#/studio/${s.id}">🎬 ${h(s.name)}</a>`).join('')}</div>` : '<p class="small muted">Sur une fiche, touche le nom du studio puis ❤ pour le suivre.</p>'}
+    <h2 class="sec">Seiyuu favoris <small>${f.staff.length}</small></h2>
+    ${f.staff.length ? `<div class="va-g">${f.staff.map(s => `<a class="va-c" href="#/staff/${s.id}"><span class="va-i">${s.img ? `<img src="${h(s.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><span class="t">${h(s.name)}</span></a>`).join('')}</div>` : '<p class="small muted">Dans les personnages d\'une fiche, touche un comédien puis ❤ pour le suivre.</p>'}`;
+  const nw = async () => { const n = (prompt('Nom de la nouvelle liste :') || '').trim().slice(0, 40); if (!n) return; const id = 'l' + Date.now().toString(36); await putLists([...L, { id, name: n, emoji: LIST_EMO[L.length % LIST_EMO.length], items: [], at: Date.now() }]); location.hash = '#/list/' + id; };
+  $main.querySelector('#ls-new').onclick = nw; $main.querySelector('#ls-new2')?.addEventListener('click', nw);
+}
+async function vList(id) {
+  const all = (await getLists()).data; const l = all.find(x => x.id === id);
+  if (!l) { $main.innerHTML = `<div class="empty"><div class="big">迷</div>Liste introuvable.<br><br><a class="btn" href="#/lists">Mes listes</a></div>`; return; }
+  const ed = !!P.listEdit;
+  $main.innerHTML = `<div class="top"><a class="iconbtn" href="#/lists" aria-label="Retour">${ICON.back}</a><div class="grow"><div class="sub">${l.items.length} œuvre${l.items.length > 1 ? 's' : ''}</div><h1>${h(l.emoji || '📚')} ${h(l.name)}</h1></div>
+      <button class="iconbtn" id="li-share" aria-label="Partager">${ICON.share}</button><button class="iconbtn ${ed ? 'shu' : ''}" id="li-ed" aria-label="Modifier">${ed ? ICON.check : ICON.edit}</button></div>
+    ${ed ? `<div class="row" style="margin-bottom:14px"><div class="emo" id="li-emo">${LIST_EMO.map(e => `<button class="${l.emoji === e ? 'on' : ''}">${e}</button>`).join('')}</div><span class="grow"></span><button class="btn sm" id="li-ren">Renommer</button><button class="btn sm danger" id="li-del">Supprimer</button></div>` : ''}
+    ${l.items.length ? `<div class="list rank">${l.items.map((i, k) => { const x = lib.get(i.key) || i; return `<div class="li" ${ed ? '' : `data-open="${h(i.key)}"`}><span class="fr-n">${k + 1}</span><div class="art">${art(x)}</div><div class="info"><div class="t">${h(titleOf(x))}</div><div class="m">${h([FMT[x.format] || KIND1[x.kind], x.year].filter(Boolean).join(' · '))}${lib.get(i.key)?.rating ? ' · ★ ' + lib.get(i.key).rating : ''}</div></div>
+        ${ed ? `<div class="ord"><button class="iconbtn" data-mv="${k}:-1" aria-label="Monter" ${k ? '' : 'disabled'}>${ICON.back.replace('class="i"', 'class="i" style="transform:rotate(90deg)"')}</button><button class="iconbtn" data-mv="${k}:1" aria-label="Descendre" ${k < l.items.length - 1 ? '' : 'disabled'}>${ICON.back.replace('class="i"', 'class="i" style="transform:rotate(-90deg)"')}</button><button class="iconbtn" data-rm="${k}" aria-label="Retirer">${ICON.x2}</button></div>` : ''}</div>`; }).join('')}</div>`
+      : `<div class="empty"><div class="big">空</div>Liste vide. Sur une fiche, touche « Ajouter à une liste ».</div>`}`;
+  const saveL = async () => { l.at = Date.now(); await putLists(all); vList(id); };
+  $main.querySelector('#li-ed').onclick = () => { P.listEdit = !ed; savePrefs(); vList(id); };
+  $main.querySelector('#li-emo')?.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; l.emoji = b.textContent; saveL(); });
+  $main.querySelector('#li-ren')?.addEventListener('click', () => { const n = (prompt('Nouveau nom :', l.name) || '').trim().slice(0, 40); if (n) { l.name = n; saveL(); } });
+  $main.querySelector('#li-del')?.addEventListener('click', async () => { if (!confirm(`Supprimer la liste « ${l.name} » ?`)) return; P.listEdit = false; savePrefs(); await putLists(all.filter(x => x !== l)); location.hash = '#/lists'; });
+  $main.querySelector('.list')?.addEventListener('click', ev => {
+    const mv = ev.target.closest('[data-mv]'), rm = ev.target.closest('[data-rm]');
+    if (mv) { const [k, d] = mv.dataset.mv.split(':').map(Number); const [it] = l.items.splice(k, 1); l.items.splice(k + d, 0, it); saveL(); }
+    if (rm) { l.items.splice(Number(rm.dataset.rm), 1); saveL(); }
+  });
+  $main.querySelector('#li-share').onclick = () => shareList(l);
+}
+async function shareList(l) {
+  const txt = `${l.emoji || '📚'} ${l.name}\n` + l.items.map((i, k) => `${k + 1}. ${titleOf(lib.get(i.key) || i)}`).join('\n');
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  await document.fonts?.load?.('60px "Dela Gothic One"').catch(() => {});
+  const shu = getComputedStyle(document.documentElement).getPropertyValue('--shu').trim() || '#ff3d2e';
+  x.fillStyle = '#0e0d12'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#fff'; x.font = '64px "Dela Gothic One", system-ui'; let t = `${l.emoji || ''} ${l.name}`; while (x.measureText(t).width > W - 140 && t.length > 4) t = t.slice(0, -2); x.fillText(t, 70, 130);
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.font = '700 30px system-ui'; x.fillText(`${l.items.length} œuvres · Mangathèque`, 72, 180);
+  const cols = 3, cw = 290, ch = 400, gap = 30, y0 = 230;
+  for (let k = 0; k < Math.min(6, l.items.length); k++) {
+    const i = l.items[k], bx = 70 + (k % cols) * (cw + gap), by = y0 + Math.floor(k / cols) * (ch + 120);
+    x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect(bx, by, cw, ch, 22); x.fill();
+    const url = coverUrls.get(i.key); if (url) { try { const im = new Image(); im.src = url; await im.decode(); x.save(); x.beginPath(); x.roundRect(bx, by, cw, ch, 22); x.clip(); const s = Math.max(cw / im.width, ch / im.height); x.drawImage(im, bx + (cw - im.width * s) / 2, by + (ch - im.height * s) / 2, im.width * s, im.height * s); x.restore(); } catch {} }
+    x.fillStyle = shu; x.beginPath(); x.arc(bx + 34, by + 34, 26, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '800 28px system-ui'; x.textAlign = 'center'; x.fillText(String(k + 1), bx + 34, by + 44); x.textAlign = 'left';
+    x.font = '700 28px system-ui'; let tt = titleOf(lib.get(i.key) || i); const full = tt; while (x.measureText(tt).width > cw && tt.length > 3) tt = tt.slice(0, -2); if (tt !== full) tt = tt.replace(/.$/, '…'); x.fillStyle = '#fff'; x.fillText(tt, bx, by + ch + 44);
+  }
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], `liste-${S.norm(l.name).replace(/ /g, '-') || 'mangatheque'}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], text: txt }).catch(() => {});
+  try { await navigator.clipboard.writeText(txt); toast('Liste copiée en texte, image téléchargée'); } catch {}
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function openAddToList(m) {
+  const draw = async () => {
+    const all = (await getLists()).data;
+    $modal.innerHTML = `<div class="mh"><h3>Ajouter à une liste</h3><button class="iconbtn" data-x aria-label="Fermer">${ICON.x2}</button></div>
+      <div class="mb"><div class="acts" style="margin-top:4px">${all.map(l => { const on = l.items.some(i => i.key === m.key); return `<button class="qa ${on ? 'on' : ''}" data-l="${h(l.id)}"><span style="font-size:18px;width:20px;text-align:center">${h(l.emoji || '📚')}</span><span>${h(l.name)}</span><small>${on ? '✓ dedans' : l.items.length}</small></button>`; }).join('')}
+        <button class="qa" data-l="__new">${ICON.plus}<span>Nouvelle liste…</span></button></div></div>`;
+    openModal();
+    $modal.querySelector('.acts').onclick = async ev => {
+      const b = ev.target.closest('[data-l]'); if (!b) return;
+      if (b.dataset.l === '__new') { const n = (prompt('Nom de la nouvelle liste :') || '').trim().slice(0, 40); if (!n) return; all.push({ id: 'l' + Date.now().toString(36), name: n, emoji: LIST_EMO[all.length % LIST_EMO.length], items: [snap(m)], at: Date.now() }); await putLists(all); toast(`Ajouté à « ${n} »`); return draw(); }
+      const l = all.find(x => x.id === b.dataset.l);
+      const k = l.items.findIndex(i => i.key === m.key);
+      if (k >= 0) l.items.splice(k, 1); else l.items.push(snap(m));
+      l.at = Date.now(); await putLists(all); toast(k >= 0 ? `Retiré de « ${l.name} »` : `Ajouté à « ${l.name} »`); draw();
+    };
+  };
+  draw();
+}
+
+// ================= Badges et défis =================
+async function badgeData() {
+  const all = [...lib.values()];
+  const done = all.filter(e => e.status === 'completed');
+  const hist = (await db.all('history').catch(() => [])).sort((a, b) => a.at - b.at);
+  const last = new Map(); const byMonth = {}; const now = new Date(); const mk = `${now.getFullYear()}-${now.getMonth()}`;
+  const monthNow = { ep: 0, ch: 0, done: 0, film: 0 };
+  for (const x of hist) {
+    const d = new Date(x.at), k = `${d.getFullYear()}-${d.getMonth()}`;
+    if (x.type === 'progress') { const prev = last.get(x.key) || 0; last.set(x.key, x.value); const dl = Math.max(0, (x.value || 0) - prev); if (x.kind !== 'manga') byMonth[k] = (byMonth[k] || 0) + dl; if (k === mk) { if (x.kind === 'manga') monthNow.ch += dl; else monthNow.ep += dl; } }
+    if (x.type === 'status' && x.value === 'completed' && k === mk) { monthNow.done++; if (x.kind === 'film') monthNow.film++; }
+  }
+  const act = await activity();
+  const genresDone = new Set(done.flatMap(e => e.genres || []));
+  const ghibli = done.filter(e => (e.studios || []).some(s => /ghibli/i.test(s))).length;
+  const cs = curSeason();
+  const B = [
+    ['first', '🌱', 'Premier pas', 'Terminer une œuvre', done.length, 1],
+    ['c10', '📗', 'Habitué', 'Terminer 10 œuvres', done.length, 10],
+    ['c50', '📘', 'Passionné', 'Terminer 50 œuvres', done.length, 50],
+    ['c100', '📕', 'Otaku confirmé', 'Terminer 100 œuvres', done.length, 100],
+    ['films', '🎬', 'Cinéphile', 'Voir 10 films', done.filter(e => e.kind === 'film').length, 10],
+    ['ghibli', '🌳', 'Esprit Ghibli', 'Voir 5 films du Studio Ghibli', ghibli, 5],
+    ['ep100', '📺', 'Marathonien', '100 épisodes en un mois', Math.max(0, ...Object.values(byMonth)), 100],
+    ['ch1000', '📖', 'Rat de bibliothèque', 'Lire 1 000 chapitres', all.filter(e => e.kind === 'manga').reduce((s, e) => s + (e.progress || 0), 0), 1000],
+    ['genres', '🎨', 'Éclectique', 'Finir une œuvre dans 8 genres', genresDone.size, 8],
+    ['critic', '✍️', 'Critique', 'Donner 25 notes', all.filter(e => e.rating).length, 25],
+    ['fav', '❤️', 'Cœur d\'artichaut', '10 coups de cœur', all.filter(e => e.favorite).length, 10],
+    ['s7', '🔥', 'Assidu', '7 jours d\'affilée', act.streak, 7],
+    ['s30', '☄️', 'Inarrêtable', '30 jours d\'affilée', act.streak, 30],
+    ['vol', '🗃️', 'Bibliothécaire', 'Posséder 25 tomes', all.reduce((s, e) => s + (e.owned || 0), 0), 25],
+    ['full', '🏆', 'Complétiste', 'Une collection papier complète', all.filter(e => e.volumes && (e.owned || 0) >= e.volumes).length, 1],
+    ['old', '📼', 'Vétéran', 'Finir une œuvre d\'avant 1990', done.filter(e => e.year && e.year < 1990).length, 1],
+    ['season', '🌸', 'Défricheur', 'Suivre 5 animes de la saison', all.filter(e => e.year === cs.year && e.season === cs.season && e.status !== 'planning').length, 5],
+    ['rewatch', '🔁', 'Fidèle', 'Revoir ou relire une œuvre', all.filter(e => (e.rewatch || 0) > 0).length, 1],
+  ].map(([id, ico, name, desc, v, goal]) => ({ id, ico, name, desc, v: Math.min(v, goal), goal, ok: v >= goal }));
+  const T = [
+    ['m-done', 'Terminer 3 œuvres', monthNow.done, 3], ['m-ep', 'Regarder 30 épisodes', monthNow.ep, 30], ['m-ch', 'Lire 60 chapitres', monthNow.ch, 60],
+    ['m-film', 'Voir 2 films', monthNow.film, 2], ['m-done5', 'Terminer 5 œuvres', monthNow.done, 5], ['m-ep60', 'Regarder 60 épisodes', monthNow.ep, 60],
+  ];
+  const seed = now.getFullYear() * 12 + now.getMonth();
+  const ch = [0, 1, 2].map(k => T[(seed * 7 + k * 5) % T.length]).filter((v, i, a) => a.indexOf(v) === i)
+    .map(([id, name, v, goal]) => ({ id, name, v: Math.min(v, goal), goal, ok: v >= goal }));
+  return { B, ch };
+}
+async function checkBadges() {
+  const { B } = await badgeData();
+  const had = JSON.parse(localStorage.getItem('badges') || 'null');
+  const now = B.filter(b => b.ok).map(b => b.id);
+  localStorage.setItem('badges', JSON.stringify(now));
+  if (!had) return;
+  const fresh = B.filter(b => b.ok && !had.includes(b.id));
+  if (fresh.length) setTimeout(() => toast(`${fresh[0].ico} Badge débloqué : ${fresh[0].name} !`, { label: 'Voir', fn: () => { location.hash = '#/profile/stats'; } }), 900);
+}
+const checkBadgesSoon = debounce(checkBadges, 1500);
+function badgesPanel(d) {
+  const got = d.B.filter(b => b.ok).length;
+  const left = Math.max(0, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1) - Date.now()) / 864e5;
+  return `<div class="panel"><h3 class="ph3"><span class="pi">${ICON.target}</span>Défis du mois<span class="grow"></span><span class="tiny muted">encore ${Math.ceil(left)} j</span></h3>
+      ${d.ch.map(c => `<div class="chl ${c.ok ? 'ok' : ''}"><span class="grow">${c.ok ? '✅' : '◻️'} ${h(c.name)}</span><b>${c.v}/${c.goal}</b></div><span class="gbar" style="height:6px;margin:6px 0 10px"><i style="width:${100 * c.v / c.goal}%;${c.ok ? 'background:var(--matcha)' : ''}"></i></span>`).join('')}</div>
+    <div class="panel badges-p"><h3 class="ph3"><span class="pi">${ICON.star}</span>Badges<span class="grow"></span><span class="tiny muted">${got} / ${d.B.length}</span></h3>
+      <div class="badges">${d.B.map(b => `<div class="bdg ${b.ok ? 'ok' : ''}" title="${h(b.desc)}"><span class="bi">${b.ico}</span><b>${h(b.name)}</b><span class="tiny muted">${h(b.desc)}</span>${b.ok ? '' : `<span class="gbar" style="height:5px;margin-top:6px"><i style="width:${100 * b.v / b.goal}%"></i></span><span class="tiny muted">${b.v}/${b.goal}</span>`}</div>`).join('')}</div></div>`;
+}
+
+// ================= Stats avancées =================
+async function advancedStats() {
+  const all = [...lib.values()];
+  const hist = (await db.all('history').catch(() => [])).sort((a, b) => a.at - b.at);
+  const last = new Map(); const months = {};
+  for (const x of hist) {
+    if (x.type !== 'progress') continue;
+    const prev = last.get(x.key) || 0; last.set(x.key, x.value);
+    const dl = Math.max(0, (x.value || 0) - prev); if (!dl) continue;
+    const L = lib.get(x.key); const d = new Date(x.at); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    months[k] = (months[k] || 0) + dl * (x.kind === 'manga' ? 5 : (L?.duration || 24));
+  }
+  all.filter(e => e.kind === 'film' && e.status === 'completed' && e.endDate).forEach(e => { const k = e.endDate.slice(0, 7); months[k] = (months[k] || 0) + (e.duration || 105); });
+  const now = new Date(); const ml = [];
+  for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; ml.push([MONTHS[d.getMonth()].slice(0, 3), Math.round((months[k] || 0) / 60)]); }
+  const st = {}; all.filter(e => e.status !== 'planning').forEach(e => (e.studioRefs || (e.studios || []).map(n => ({ name: n }))).forEach(s => { const o = st[s.name] = st[s.name] || { n: 0, r: [], id: s.id }; o.n++; if (e.rating) o.r.push(e.rating); if (s.id) o.id = s.id; }));
+  const studios = Object.entries(st).sort((a, b) => b[1].n - a[1].n || (b[1].r.length ? b[1].r.reduce((x, y) => x + y) / b[1].r.length : 0) - (a[1].r.length ? a[1].r.reduce((x, y) => x + y) / a[1].r.length : 0)).slice(0, 6);
+  const dec = {}; all.filter(e => e.year && e.status !== 'planning').forEach(e => { const k = Math.floor(e.year / 10) * 10; dec[k] = (dec[k] || 0) + 1; });
+  const decs = Object.entries(dec).sort((a, b) => a[0] - b[0]);
+  const cmp = all.filter(e => e.rating && e.score).map(e => ({ e, d: e.rating - e.score }));
+  const avgD = cmp.length ? cmp.reduce((s, x) => s + x.d, 0) / cmp.length : 0;
+  return { ml, studios, decs, cmp, avgD, gen: cmp.slice().sort((a, b) => b.d - a.d).slice(0, 3), sev: cmp.slice().sort((a, b) => a.d - b.d).slice(0, 3) };
+}
+function advancedPanels(a) {
+  const mx = Math.max(1, ...a.ml.map(x => x[1]));
+  const bars = (rows) => { const m = Math.max(1, ...rows.map(r => r[1])); return rows.map(([l, n, href]) => `<div class="hbar">${href ? `<a href="${href}" style="color:inherit">${h(l)}</a>` : `<span>${h(l)}</span>`}<span class="b"><i style="width:${100 * n / m}%"></i></span><b>${n}</b></div>`).join(''); };
+  const sign = d => (d > 0 ? '+' : '') + d.toFixed(1);
+  return `${a.ml.some(x => x[1]) ? `<div class="panel"><h3>Temps passé par mois <span class="muted small" style="font-weight:600">· en heures</span></h3><div class="vbars">${a.ml.map(([l, n]) => `<div class="vb${n ? '' : ' z'}"><b>${n || ''}</b><span><i style="height:${100 * n / mx}%"></i></span><small>${l}</small></div>`).join('')}</div></div>` : ''}
+    ${a.studios.length ? `<div class="panel"><h3>Studios préférés</h3>${bars(a.studios.map(([n, o]) => [n + (o.r.length ? ` · ★ ${(o.r.reduce((x, y) => x + y) / o.r.length).toFixed(1)}` : ''), o.n, o.id ? '#/studio/' + o.id : '']))}</div>` : ''}
+    ${a.decs.length ? `<div class="panel"><h3>Par décennie</h3>${bars(a.decs.map(([d, n]) => [`Années ${String(d).slice(2)}`.replace('Années 00', 'Années 2000').replace('Années 10', 'Années 2010').replace('Années 20', 'Années 2020'), n]))}</div>` : ''}
+    ${a.cmp.length >= 3 ? `<div class="panel"><h3>Toi vs la moyenne AniList</h3><p class="small muted">En moyenne, tu notes <b style="color:var(--text)">${sign(a.avgD)}</b> point${Math.abs(a.avgD) >= 2 ? 's' : ''} ${a.avgD >= 0 ? 'au-dessus' : 'en dessous'} des autres (${a.cmp.length} œuvres comparées).</p>
+      <div class="vs"><div><div class="lbl" style="margin-top:8px">Tu as plus aimé</div>${a.gen.filter(x => x.d > 0).map(x => `<a class="vs-i" href="#/m/${enc(x.e.key)}"><span class="ell">${h(titleOf(x.e))}</span><b style="color:var(--matcha)">${sign(x.d)}</b></a>`).join('') || '<p class="tiny muted">—</p>'}</div>
+        <div><div class="lbl" style="margin-top:8px">Tu as moins aimé</div>${a.sev.filter(x => x.d < 0).map(x => `<a class="vs-i" href="#/m/${enc(x.e.key)}"><span class="ell">${h(titleOf(x.e))}</span><b style="color:var(--danger)">${sign(x.d)}</b></a>`).join('') || '<p class="tiny muted">—</p>'}</div></div></div>` : ''}`;
+}
+
 // ================= Thème, installation, hors ligne =================
 const ACCENTS = { shu: ['Shu', '#ff3d2e'], sakura: ['Sakura', '#ff5c93'], ai: ['Ai', '#6d7bff'], matcha: ['Matcha', '#2fbf7a'], kin: ['Kin', '#e9a23b'], fuji: ['Fuji', '#a66bff'] };
 function applyTheme() {
@@ -1977,6 +2323,7 @@ render();
 setTimeout(() => S.loadAnimeCatalog().catch(() => {}), 2500);
 if (Sync.getGist()) setTimeout(() => syncNow(), 1800);
 setTimeout(checkNewEpisodes, 4000);
+setTimeout(checkBadges, 5000);
 setInterval(() => { if (notifOK() && document.visibilityState === 'visible') refreshAiring(Date.now() - Number(localStorage.getItem('airingAt') || 0) > 30 * 60e3); }, 10 * 60e3);
 // Couvertures manquantes de la bibliothèque : enregistrées en arrière-plan pour l'affichage hors ligne
 setTimeout(() => { if (navigator.onLine) missingCovers().slice(0, 60).forEach(storeCover); }, 6000);

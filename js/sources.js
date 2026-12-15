@@ -7,7 +7,7 @@ import { db } from './db.js';
 const ANILIST = 'https://graphql.anilist.co';
 export class RateLimitError extends Error {}
 
-const FIELDS = `id idMal type format status episodes chapters volumes duration season seasonYear
+export const FIELDS = `id idMal type format status episodes chapters volumes duration season seasonYear
   startDate{year month day} title{romaji english native} synonyms
   coverImage{extraLarge large medium color} bannerImage averageScore popularity genres countryOfOrigin isAdult
   nextAiringEpisode{airingAt episode}`;
@@ -85,23 +85,24 @@ export async function explore({ term = '', kind = 'anime', page = 1, genre = '',
 
 export async function details(id) {
   const q = `query($id:Int){ Media(id:$id){ ${FIELDS} description(asHtml:false)
-    studios(isMain:true){nodes{name}}
+    studios(isMain:true){nodes{id name}}
     tags{name rank isMediaSpoiler}
     externalLinks{ site url type language }
     trailer{ id site }
     characters(perPage:14, sort:[ROLE, RELEVANCE, ID]){ edges{ role node{ name{full native} image{medium} }
-      voiceActors(language:JAPANESE, sort:[RELEVANCE, ID]){ name{full native} } } }
+      voiceActors(language:JAPANESE, sort:[RELEVANCE, ID]){ id name{full native} } } }
     relations{ edges{ relationType node{ ${FIELDS} } } }
     recommendations(perPage:12, sort:RATING_DESC){ nodes{ mediaRecommendation{ ${FIELDS} } } } } }`;
   const m = (await gql(q, { id })).Media;
   const base = fromAniList(m);
   base.synopsis = cleanDesc(m.description || '');
   base.studios = (m.studios?.nodes || []).map(n => n.name);
+  base.studioRefs = (m.studios?.nodes || []).map(n => ({ id: n.id, name: n.name }));
   base.tags = (m.tags || []).filter(t => !t.isMediaSpoiler && t.rank >= 60).slice(0, 10).map(t => t.name);
   base.links = (m.externalLinks || []).filter(l => l.url && (l.type === 'STREAMING' || l.type === 'INFO' && /manga|book|kindle|izneo/i.test(l.site)))
     .map(l => ({ site: l.site, url: l.url, lang: l.language || '' })).slice(0, 12);
   base.trailer = m.trailer?.site === 'youtube' ? 'https://www.youtube.com/watch?v=' + m.trailer.id : m.trailer?.site === 'dailymotion' ? 'https://www.dailymotion.com/video/' + m.trailer.id : '';
-  base.chars = (m.characters?.edges || []).filter(e => e.node).map(e => ({ name: e.node.name.full, ja: e.node.name.native || '', img: e.node.image?.medium || '', role: e.role, va: e.voiceActors?.[0]?.name.full || '' }));
+  base.chars = (m.characters?.edges || []).filter(e => e.node).map(e => ({ name: e.node.name.full, ja: e.node.name.native || '', img: e.node.image?.medium || '', role: e.role, va: e.voiceActors?.[0]?.name.full || '', vaId: e.voiceActors?.[0]?.id || 0 }));
   base.relations = (m.relations?.edges || []).filter(e => e.node && e.node.countryOfOrigin === 'JP' && !e.node.isAdult && REL[e.relationType])
     .map(e => ({ rel: e.relationType, ...fromAniList(e.node) }));
   base.recos = (m.recommendations?.nodes || []).map(n => n.mediaRecommendation).filter(x => x && x.countryOfOrigin === 'JP' && !x.isAdult).map(fromAniList);
@@ -232,6 +233,38 @@ export async function isbnLookup(isbn) {
     if (v?.title) return { title: [v.title, v.subtitle].filter(Boolean).join(' - '), authors: (v.authors || []).map(a => a.name), cover: v.cover?.medium || '' };
   } catch {}
   return null;
+}
+
+// Studio : toutes ses œuvres japonaises
+export async function studio(id, page = 1) {
+  const q = `query($id:Int,$p:Int){ Studio(id:$id){ id name isAnimationStudio favourites
+    media(sort:START_DATE_DESC, isMain:true, page:$p, perPage:50){ pageInfo{hasNextPage} nodes{ ${FIELDS} } } } }`;
+  const d = (await gql(q, { id, p: page })).Studio;
+  const items = (d.media?.nodes || []).filter(m => m.countryOfOrigin === 'JP' && !m.isAdult).map(fromAniList);
+  remember(items);
+  return { id: d.id, name: d.name, items, hasNext: d.media?.pageInfo?.hasNextPage };
+}
+// Seiyuu : rôles dans les animes japonais
+export async function staff(id, page = 1) {
+  const q = `query($id:Int,$p:Int){ Staff(id:$id){ id name{full native} image{large} age homeTown dateOfBirth{year month day} favourites
+    characterMedia(sort:START_DATE_DESC, page:$p, perPage:50){ pageInfo{hasNextPage} edges{ characterRole characters{ name{full} image{medium} } node{ ${FIELDS} } } } } }`;
+  const d = (await gql(q, { id, p: page })).Staff;
+  const seenM = new Set(), items = [];
+  for (const e of d.characterMedia?.edges || []) {
+    const m = e.node; if (!m || m.countryOfOrigin !== 'JP' || m.isAdult || m.type !== 'ANIME' || seenM.has(m.id)) continue;
+    seenM.add(m.id);
+    items.push({ ...fromAniList(m), role: e.characterRole, char: e.characters?.[0]?.name?.full || '', charImg: e.characters?.[0]?.image?.medium || '' });
+  }
+  remember(items);
+  return { id: d.id, name: d.name.full, native: d.name.native || '', img: d.image?.large || '', home: d.homeTown || '', items, hasNext: d.characterMedia?.pageInfo?.hasNextPage };
+}
+// Recherche par capture d'écran (trace.moe)
+export async function traceSearch(blob) {
+  const r = await fetch('https://api.trace.moe/search?anilistInfo&cutBorders', { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' } });
+  if (r.status === 402 || r.status === 429) throw new Error('Trop de recherches pour le moment, réessaie plus tard.');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || 'Recherche impossible (' + r.status + ')');
+  return (j.result || []).filter(x => x.anilist && !x.anilist.isAdult).map(x => ({ id: typeof x.anilist === 'object' ? x.anilist.id : x.anilist, title: x.anilist.title || {}, episode: x.episode, from: x.from, to: x.to, sim: x.similarity, image: x.image, video: x.video }));
 }
 
 // ---------- Catalogues hors ligne ----------
