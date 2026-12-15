@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.5.2';
+const VERSION = '3.5.3';
 
 // ================= État =================
 const $main = document.getElementById('main');
@@ -2600,6 +2600,10 @@ if ('serviceWorker' in navigator) {
 }
 
 applyTheme(); onlineState();
+// iOS 27 : flou système sous la barre d'état des apps installées → on descend le contenu
+if (isIOS && standalone) document.documentElement.classList.add('ios-pwa');
+// À l'ouverture de l'app installée, on arrive toujours sur l'Accueil
+if (standalone && !sessionStorage.getItem('opened')) { sessionStorage.setItem('opened', 1); if (/^#\/(library)?$/.test(location.hash || '#/')) history.replaceState(null, '', '#/home'); }
 await boot().catch(err => { console.error(err); toast('Stockage local indisponible (navigation privée ?)'); });
 render();
 setTimeout(() => S.loadAnimeCatalog().catch(() => {}), 2500);

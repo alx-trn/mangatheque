@@ -934,3 +934,4 @@ body[data-route=soir]{background:#050507}
 .soir-chip svg{width:15px;height:15px}
 body:not([data-route=home]) .h-chips{justify-content:flex-start}
 body[data-route=home] .vol-list{max-width:720px;margin:0 auto}
+:root.ios-pwa{--safe-t:calc(env(safe-area-inset-top,0px) + 40px)}
