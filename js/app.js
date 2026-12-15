@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as S from './sources.js';
 import * as Sync from './sync.js';
 
-const VERSION = '3.5.0';
+const VERSION = '3.5.1';
 
 // ================= État =================
 const $main = document.getElementById('main');
